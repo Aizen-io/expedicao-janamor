@@ -1,6 +1,7 @@
 "use client";
 
 import { AlarmClock, CheckCircle2, Clock3, TriangleAlert } from "lucide-react";
+import { formatSaoPauloTime } from "@/lib/timezone";
 import { getUrgency, timeRemaining } from "@/lib/urgency";
 import type { RequestStatus } from "@/lib/types";
 import { useLanguage } from "@/providers/language-provider";
@@ -21,10 +22,7 @@ export function DueIndicator({
   const { language, t } = useLanguage();
   const urgency = getUrgency(deliveryAt, status, now, warningMinutes);
   const remaining = timeRemaining(deliveryAt, now);
-  const time = new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : "en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(deliveryAt));
+  const time = formatSaoPauloTime(deliveryAt, language);
 
   const info = urgency === "overdue"
     ? { icon: TriangleAlert, text: t("overdue") }

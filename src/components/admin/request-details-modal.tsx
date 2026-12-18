@@ -15,6 +15,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDateTime, labelFor } from "@/lib/i18n";
 import { recordOrderEvent } from "@/lib/order-events";
 import { supabase } from "@/lib/supabase/client";
+import { saoPauloInputToIso, toSaoPauloDateTimeInput } from "@/lib/timezone";
 import {
   deliveryTypes,
   paymentMethods,
@@ -27,8 +28,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
 function toLocalDateTime(value: string) {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return toSaoPauloDateTimeInput(value);
 }
 
 interface RequestDetailsModalProps {
@@ -116,7 +116,7 @@ export function RequestDetailsModal({
         delivery_type: draft.delivery_type,
         transport_phase: draft.transport_phase,
         status: draft.status,
-        delivery_at: new Date(draft.delivery_at).toISOString(),
+        delivery_at: saoPauloInputToIso(draft.delivery_at),
         notes: draft.notes.trim() || null,
       })
       .eq("id", request.id);

@@ -28,6 +28,7 @@ import { useRequests } from "@/hooks/use-requests";
 import { formatDateTime, labelFor } from "@/lib/i18n";
 import { defaultStoreScreenSettings, type StoreScreenPublicSettings } from "@/lib/screen-settings";
 import { supabase } from "@/lib/supabase/client";
+import { formatSaoPauloClockDate, formatSaoPauloClockTime } from "@/lib/timezone";
 import { getUrgency } from "@/lib/urgency";
 import type { ShippingRequest } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -208,16 +209,8 @@ function StoreScreenContent() {
     else void document.exitFullscreen();
   }
 
-  const clock = now === 0 ? "--:--:--" : new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : "en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-  }).format(now);
-  const date = now === 0 ? "" : new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : "en-US", {
-    weekday: "long",
-    day: "2-digit",
-    month: "long",
-  }).format(now);
+  const clock = formatSaoPauloClockTime(now, language);
+  const date = formatSaoPauloClockDate(now, language);
 
   return (
     <main className="store-screen">

@@ -240,11 +240,8 @@ export function labelFor(language: Language, value: LabelValue) {
   return labels[language][value];
 }
 
+import { formatSaoPauloDateTime } from "@/lib/timezone";
+
 export function formatDateTime(value: string, language: Language) {
-  return new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : "en-US", {
-    day: "2-digit",
-    month: "short",
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(value));
+  return formatSaoPauloDateTime(value, language);
 }

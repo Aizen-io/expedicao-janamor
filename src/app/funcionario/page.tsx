@@ -13,6 +13,11 @@ import { labelFor } from "@/lib/i18n";
 import { recordOrderEvent } from "@/lib/order-events";
 import { supabase } from "@/lib/supabase/client";
 import {
+  saoPauloInputToIso,
+  toSaoPauloDateKey,
+  toSaoPauloDateTimeInput,
+} from "@/lib/timezone";
+import {
   deliveryTypes,
   paymentMethods,
   transportPhases,
@@ -25,10 +30,7 @@ import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
 function initialDeadline() {
-  const date = new Date(Date.now() + 60 * 60 * 1000);
-  date.setSeconds(0, 0);
-  const offset = date.getTimezoneOffset();
-  return new Date(date.getTime() - offset * 60000).toISOString().slice(0, 16);
+  return toSaoPauloDateTimeInput(Date.now() + 60 * 60 * 1000);
 }
 
 export default function EmployeePage() {
@@ -57,10 +59,10 @@ function EmployeeContent() {
   const [message, setMessage] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const todayRequests = useMemo(() => {
-    const start = new Date();
-    start.setHours(0, 0, 0, 0);
-    return requests.filter((request) => new Date(request.requested_at) >= start).slice(0, 6);
-  }, [requests]);
+    if (!now) return requests.slice(0, 6);
+    const todayKey = toSaoPauloDateKey(now);
+    return requests.filter((request) => toSaoPauloDateKey(request.requested_at) === todayKey).slice(0, 6);
+  }, [now, requests]);
 
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,7 +83,7 @@ function EmployeeContent() {
       payment_method: payment,
       delivery_type: deliveryType,
       transport_phase: transportPhase,
-      delivery_at: new Date(deliveryAt).toISOString(),
+      delivery_at: saoPauloInputToIso(deliveryAt),
       requested_by: user.id,
       requester_name: profile.full_name,
       notes: notes.trim() || null,
@@ -223,8 +225,7 @@ function EmployeeContent() {
 }
 
 function toLocalDateTime(value: string) {
-  const date = new Date(value);
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60000).toISOString().slice(0, 16);
+  return toSaoPauloDateTimeInput(value);
 }
 
 function EmployeeEditModal({
@@ -272,7 +273,7 @@ function EmployeeEditModal({
       .from("shipping_requests")
       .update({
         customer_name: customer.trim(),
-        delivery_at: new Date(deliveryAt).toISOString(),
+        delivery_at: saoPauloInputToIso(deliveryAt),
         payment_method: payment,
         delivery_type: deliveryType,
         transport_phase: transportPhase,

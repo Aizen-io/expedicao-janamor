@@ -28,24 +28,22 @@ const RequestDetailsModal = dynamic(
 import { useRequests } from "@/hooks/use-requests";
 import { formatDateTime, labelFor } from "@/lib/i18n";
 import { supabase } from "@/lib/supabase/client";
+import {
+  formatSaoPauloTime,
+  getRelativeSaoPauloDateKey,
+  toSaoPauloDateKey,
+} from "@/lib/timezone";
 import { deliveryTypes, type DeliveryType, type ShippingRequest } from "@/lib/types";
 import { useLanguage } from "@/providers/language-provider";
 
 type DatePreset = "today" | "yesterday" | "week" | "month" | "all" | "custom";
 
 function toLocalDateKey(iso: string): string {
-  const date = new Date(iso);
-  const year = date.getFullYear();
-  const month = String(date.getMonth() + 1).padStart(2, "0");
-  const day = String(date.getDate()).padStart(2, "0");
-  return `${year}-${month}-${day}`;
+  return toSaoPauloDateKey(iso);
 }
 
 function getRelativeDateKey(offsetDays: number): string {
-  const date = new Date();
-  date.setHours(0, 0, 0, 0);
-  date.setDate(date.getDate() + offsetDays);
-  return toLocalDateKey(date.toISOString());
+  return getRelativeSaoPauloDateKey(offsetDays);
 }
 
 function completionTimestamp(request: ShippingRequest): string {
@@ -81,10 +79,7 @@ function formatDayHeading(dateKey: string, language: "pt" | "en"): string {
 }
 
 function formatTimeOnly(iso: string, language: "pt" | "en"): string {
-  return new Intl.DateTimeFormat(language === "pt" ? "pt-BR" : "en-US", {
-    hour: "2-digit",
-    minute: "2-digit",
-  }).format(new Date(iso));
+  return formatSaoPauloTime(iso, language);
 }
 
 export function HistoryPanel() {

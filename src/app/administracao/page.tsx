@@ -40,6 +40,7 @@ import { formatDateTime, labelFor } from "@/lib/i18n";
 import { recordOrderEvent } from "@/lib/order-events";
 import type { StoreScreenPublicSettings } from "@/lib/screen-settings";
 import { supabase } from "@/lib/supabase/client";
+import { toSaoPauloDateKey } from "@/lib/timezone";
 import { getUrgency } from "@/lib/urgency";
 import type { ShippingRequest } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
@@ -88,23 +89,18 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
     };
   }, []);
 
-  const startOfToday = useMemo(() => {
-    if (!now) return 0;
-    const today = new Date(now);
-    today.setHours(0, 0, 0, 0);
-    return today.getTime();
-  }, [now]);
+  const todayKey = useMemo(() => (now ? toSaoPauloDateKey(now) : ""), [now]);
 
   const { dayRequests, previousDaysCompletedCount } = useMemo(() => {
-    if (initialFilter === "cancelado") {
+    if (initialFilter === "cancelado" || !todayKey) {
       return { dayRequests: requests, previousDaysCompletedCount: 0 };
     }
     const kept: ShippingRequest[] = [];
     let olderCompleted = 0;
     for (const item of requests) {
       if (item.status === "entregue") {
-        const completedTime = new Date(item.delivered_at ?? item.updated_at).getTime();
-        if (completedTime < startOfToday) {
+        const completedKey = toSaoPauloDateKey(item.delivered_at ?? item.updated_at);
+        if (completedKey < todayKey) {
           olderCompleted += 1;
           continue;
         }
@@ -112,7 +108,7 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
       kept.push(item);
     }
     return { dayRequests: kept, previousDaysCompletedCount: olderCompleted };
-  }, [initialFilter, requests, startOfToday]);
+  }, [initialFilter, requests, todayKey]);
 
   const filterCounts = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
