@@ -47,6 +47,8 @@ import { useLanguage } from "@/providers/language-provider";
 
 type StatusFilter = "all" | "active" | ShippingRequest["status"];
 
+const priorityOrder = { overdue: 0, soon: 1, normal: 2, ready: 3, completed: 4 };
+
 export default function AdministrationPage() {
   return (
     <AuthGate adminOnly>
@@ -134,15 +136,26 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    return dayRequests.filter((request) => {
-      const matchesTerm = !term || [request.reference_number, request.customer_name, request.requester_name]
-        .some((value) => value.toLocaleLowerCase().includes(term));
-      const matchesFilter = filter === "all"
-        || (filter === "active" && ["solicitado", "confirmado", "em_separacao", "pronto"].includes(request.status))
-        || request.status === filter;
-      const matchesUrgent = !urgentOnly || ["soon", "overdue"].includes(getUrgency(request.delivery_at, request.status, now));
-      return matchesTerm && matchesFilter && matchesUrgent;
-    });
+    return dayRequests
+      .filter((request) => {
+        const matchesTerm = !term || [request.reference_number, request.customer_name, request.requester_name]
+          .some((value) => value.toLocaleLowerCase().includes(term));
+        const matchesFilter = filter === "all"
+          || (filter === "active" && ["solicitado", "confirmado", "em_separacao", "pronto"].includes(request.status))
+          || request.status === filter;
+        const matchesUrgent = !urgentOnly || ["soon", "overdue"].includes(getUrgency(request.delivery_at, request.status, now));
+        return matchesTerm && matchesFilter && matchesUrgent;
+      })
+      .sort((a, b) => {
+        const urgencyA = getUrgency(a.delivery_at, a.status, now);
+        const urgencyB = getUrgency(b.delivery_at, b.status, now);
+        const priorityDiff = priorityOrder[urgencyA] - priorityOrder[urgencyB];
+        if (priorityDiff !== 0) return priorityDiff;
+        if (urgencyA === "completed") {
+          return new Date(b.delivered_at ?? b.updated_at).getTime() - new Date(a.delivered_at ?? a.updated_at).getTime();
+        }
+        return new Date(a.delivery_at).getTime() - new Date(b.delivery_at).getTime();
+      });
   }, [dayRequests, filter, now, search, urgentOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));

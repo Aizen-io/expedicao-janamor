@@ -2688,9 +2688,9 @@ a:focus-visible {
 .store-screen {
   min-height: 100dvh;
   padding-bottom: 60px;
-  background-color: var(--bg-dark);
+  background-color: #163a5f;
   background-image:
-    linear-gradient(180deg, rgba(11, 24, 38, 0.76) 0%, rgba(11, 24, 38, 0.84) 100%),
+    linear-gradient(180deg, rgba(14, 42, 74, 0.24) 0%, rgba(14, 42, 74, 0.34) 100%),
     url("/assets/store/uyfydu6.jpg");
   background-position: center;
   background-repeat: no-repeat;
@@ -2705,9 +2705,9 @@ a:focus-visible {
   align-items: center;
   gap: 20px;
   color: #ffffff;
-  background: rgba(15, 29, 44, 0.94);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.12);
-  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.24);
+  background: rgba(18, 52, 86, 0.88);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 8px 24px rgba(10, 30, 52, 0.22);
 }
 
 .screen-brand {
@@ -2716,7 +2716,7 @@ a:focus-visible {
   gap: 12px;
   padding: 0;
   border: 0;
-  color: inherit;
+  color: #ffffff;
   background: transparent;
   text-align: left;
   border-radius: var(--radius-sm);
@@ -2728,6 +2728,7 @@ a:focus-visible {
 }
 
 .screen-brand strong {
+  color: #ffffff;
   font-size: 1.15rem;
   font-weight: 700;
   line-height: 1.2;
@@ -2735,7 +2736,7 @@ a:focus-visible {
 
 .screen-brand small {
   margin-top: 2px;
-  color: rgba(255, 255, 255, 0.6);
+  color: rgba(255, 255, 255, 0.9);
   font-size: 0.6875rem;
   font-weight: 700;
   letter-spacing: 0.16em;
@@ -2766,6 +2767,7 @@ a:focus-visible {
 
 .screen-title h1 {
   margin: 0 0 2px;
+  color: #ffffff;
   font-size: 1.15rem;
   font-weight: 700;
   letter-spacing: -0.02em;
@@ -2773,7 +2775,7 @@ a:focus-visible {
 
 .screen-title p {
   margin: 0;
-  color: rgba(255, 255, 255, 0.72);
+  color: #ffffff;
   font-size: 0.8125rem;
 }
 
@@ -2801,9 +2803,9 @@ a:focus-visible {
 
 .screen-tools .language-toggle,
 .screen-tool {
-  color: rgba(255, 255, 255, 0.88);
-  border-color: rgba(255, 255, 255, 0.18);
-  background: rgba(255, 255, 255, 0.08);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.28);
+  background: rgba(255, 255, 255, 0.12);
 }
 
 .screen-tool {
@@ -2824,8 +2826,8 @@ a:focus-visible {
 
 .screen-tool.active {
   color: #ffffff;
-  border-color: rgba(52, 211, 153, 0.45);
-  background: rgba(16, 185, 129, 0.22);
+  border-color: rgba(52, 211, 153, 0.55);
+  background: rgba(16, 185, 129, 0.28);
 }
 
 .screen-clock {
@@ -2834,11 +2836,13 @@ a:focus-visible {
   padding-left: 14px;
   display: flex;
   flex-direction: column;
-  border-left: 1px solid rgba(255, 255, 255, 0.16);
+  border-left: 1px solid rgba(255, 255, 255, 0.24);
   text-align: right;
+  color: #ffffff;
 }
 
 .screen-clock strong {
+  color: #ffffff;
   font-family: var(--font-mono), ui-monospace, monospace;
   font-size: 1.125rem;
   font-weight: 700;
@@ -2849,7 +2853,7 @@ a:focus-visible {
   margin-top: 2px;
   max-width: 150px;
   overflow: hidden;
-  color: rgba(255, 255, 255, 0.64);
+  color: rgba(255, 255, 255, 0.92);
   font-size: 0.72rem;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -3182,7 +3186,7 @@ a:focus-visible {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  color: rgba(255, 255, 255, 0.88);
+  color: #ffffff;
   text-align: center;
 }
 
@@ -3192,25 +3196,28 @@ a:focus-visible {
   display: grid;
   place-items: center;
   color: #ffffff;
-  border: 1px solid rgba(255, 255, 255, 0.24);
+  border: 1px solid rgba(255, 255, 255, 0.35);
   border-radius: 50%;
-  background: rgba(37, 99, 235, 0.28);
+  background: rgba(255, 255, 255, 0.16);
 }
 
 .screen-empty h2 {
   margin: 18px 0 8px;
   color: #ffffff;
-  font-size: 1.375rem;
+  font-size: 1.4rem;
   font-weight: 700;
   letter-spacing: -0.02em;
+  text-shadow: 0 2px 12px rgba(8, 28, 52, 0.45);
 }
 
 .screen-empty p {
   max-width: 400px;
   margin: 0;
-  color: rgba(255, 255, 255, 0.78);
-  font-size: 0.9375rem;
+  color: #ffffff;
+  font-size: 0.95rem;
+  font-weight: 500;
   line-height: 1.55;
+  text-shadow: 0 1px 10px rgba(8, 28, 52, 0.45);
 }
 
 .screen-footer {
