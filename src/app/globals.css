@@ -3041,9 +3041,9 @@ a:focus-visible {
 }
 
 @keyframes new-request-card {
-  0% { opacity: 0.75; transform: scale(0.97); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), 0 0 0 0 rgba(37, 99, 235, 0.5); }
-  20% { opacity: 1; transform: scale(1.015); box-shadow: 0 18px 42px rgba(0, 0, 0, 0.28), 0 0 0 8px rgba(37, 99, 235, 0.22); }
-  100% { opacity: 1; transform: scale(1); box-shadow: 0 12px 30px rgba(0, 0, 0, 0.24), 0 0 0 0 rgba(37, 99, 235, 0); }
+  0% { opacity: 0.72; transform: scale(0.97); }
+  22% { opacity: 1; transform: scale(1.015); }
+  100% { opacity: 1; transform: scale(1); }
 }
 
 .screen-card-accent {
@@ -5432,6 +5432,23 @@ a:focus-visible {
   gap: 8px;
 }
 
+.delivery-capture-btn:active:not(.is-busy),
+.delivery-sticky-footer > button:active:not(:disabled),
+.action-button:active:not(:disabled) {
+  transform: scale(0.97);
+  transition-duration: 90ms;
+}
+
+.input-inline-btn:active {
+  transform: translateY(-50%) scale(0.97);
+  transition-duration: 90ms;
+}
+
+@keyframes sheet-slide-up {
+  from { opacity: 0.85; transform: translateY(100%); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
 @media (max-width: 680px) {
   html,
   body,
@@ -5538,6 +5555,7 @@ a:focus-visible {
     max-height: 92dvh;
     border-radius: 20px 20px 0 0;
     padding-bottom: env(safe-area-inset-bottom, 0px);
+    animation: sheet-slide-up 240ms var(--ease-out) both;
   }
 }
 
