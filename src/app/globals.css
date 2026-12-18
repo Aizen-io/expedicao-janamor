@@ -2284,6 +2284,7 @@ a:focus-visible {
 
 .role-badge.employee { color: var(--status-info); background: var(--status-info-soft); }
 .role-badge.delivery { color: var(--status-warning); background: var(--status-warning-soft); }
+.role-badge.screen { color: var(--status-purple); background: var(--status-purple-soft); }
 .role-badge.admin { color: var(--status-success); background: var(--status-success-soft); }
 .active-label { color: var(--status-success); background: var(--status-success-soft); }
 .inactive-label { color: var(--text-secondary); background: var(--bg-muted); }

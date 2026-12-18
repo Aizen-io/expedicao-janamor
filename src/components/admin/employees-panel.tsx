@@ -163,6 +163,7 @@ export function EmployeesPanel() {
           <select value={newRole} onChange={(event) => setNewRole(event.target.value as UserRole)}>
             <option value="employee">{language === "pt" ? "Funcionário" : "Employee"}</option>
             <option value="delivery">{language === "pt" ? "Entregador" : "Delivery driver"}</option>
+            <option value="screen">{language === "pt" ? "Tela da loja (Painel)" : "Store screen (TV)"}</option>
             <option value="admin">Admin</option>
           </select>
         </label>
@@ -193,9 +194,9 @@ export function EmployeesPanel() {
               <article className="employee-row" key={employee.id}>
                 <span className="avatar">{employee.full_name.slice(0, 2).toUpperCase()}</span>
                 <span className="employee-identity"><strong>{employee.full_name}</strong><small>{employee.email}</small></span>
-                <span className={`role-badge ${employee.role}`}><ShieldCheck size={13} />{employee.role === "admin" ? "Admin" : employee.role === "delivery" ? (language === "pt" ? "Entregador" : "Delivery") : (language === "pt" ? "Funcionário" : "Employee")}</span>
+                <span className={`role-badge ${employee.role}`}><ShieldCheck size={13} />{employee.role === "admin" ? "Admin" : employee.role === "delivery" ? (language === "pt" ? "Entregador" : "Delivery") : employee.role === "screen" ? (language === "pt" ? "Tela da loja" : "Store screen") : (language === "pt" ? "Funcionário" : "Employee")}</span>
                 <div className="employee-row-actions">
-                  <select aria-label={language === "pt" ? `Função de ${employee.full_name}` : `${employee.full_name}'s role`} value={employee.role} disabled={busy === employee.id || employee.id === user?.id} onChange={(event) => void changeRole(employee, event.target.value as UserRole)}><option value="employee">{language === "pt" ? "Funcionário" : "Employee"}</option><option value="delivery">{language === "pt" ? "Entregador" : "Delivery"}</option><option value="admin">Admin</option></select>
+                  <select aria-label={language === "pt" ? `Função de ${employee.full_name}` : `${employee.full_name}'s role`} value={employee.role} disabled={busy === employee.id || employee.id === user?.id} onChange={(event) => void changeRole(employee, event.target.value as UserRole)}><option value="employee">{language === "pt" ? "Funcionário" : "Employee"}</option><option value="delivery">{language === "pt" ? "Entregador" : "Delivery"}</option><option value="screen">{language === "pt" ? "Tela da loja" : "Store screen"}</option><option value="admin">Admin</option></select>
                   <button className="employee-action" type="button" disabled={busy === employee.id} onClick={() => setResetTarget(employee)} aria-label={language === "pt" ? `Alterar senha de ${employee.full_name}` : `Change ${employee.full_name}'s password`} title={language === "pt" ? "Alterar senha" : "Change password"}><KeyRound size={16} /></button>
                   <button className="employee-action danger" type="button" disabled={busy === employee.id || employee.id === user?.id} onClick={() => setDeleteTarget(employee)} aria-label={language === "pt" ? `Excluir ${employee.full_name}` : `Delete ${employee.full_name}`} title={language === "pt" ? "Excluir" : "Delete"}><Trash2 size={16} /></button>
                 </div>

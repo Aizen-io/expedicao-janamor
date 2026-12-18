@@ -62,16 +62,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     let active = true;
 
-    async function enforceTenHourExpiry(currentUser: User | null): Promise<boolean> {
+    const loadProfileWithExpiryCheck = async (currentUser: User | null, isFreshSignIn: boolean) => {
       if (!currentUser) {
         clearSessionStart();
-        return false;
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
       }
-      if (!readSessionStart()) {
+
+      const { data } = await supabase!.from("profiles").select("*").eq("id", currentUser.id).single();
+      if (!active) return;
+      const loadedProfile = (data as Profile | null) ?? null;
+
+      // Dedicated Store TV accounts (role === 'screen') stay signed in 24/7.
+      if (loadedProfile?.role === "screen") {
+        setUser(currentUser);
+        setProfile(loadedProfile);
+        setLoading(false);
+        return;
+      }
+
+      if (isFreshSignIn || !readSessionStart()) {
         writeSessionStart();
-        return false;
-      }
-      if (isSessionExpired()) {
+      } else if (isSessionExpired()) {
         clearSessionStart();
         await supabase?.auth.signOut();
         if (active) {
@@ -79,43 +93,34 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           setProfile(null);
           setLoading(false);
         }
-        return true;
+        return;
       }
-      return false;
-    }
 
-    supabase.auth.getSession().then(async ({ data }) => {
-      if (!active) return;
-      const currentUser = data.session?.user ?? null;
-      const expired = await enforceTenHourExpiry(currentUser);
-      if (expired || !active) return;
       setUser(currentUser);
-      if (currentUser) await loadProfile(currentUser.id);
-      if (active) setLoading(false);
+      setProfile(loadedProfile);
+      setLoading(false);
+    };
+
+    supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      void loadProfileWithExpiryCheck(data.session?.user ?? null, false);
     });
 
-    const { data: listener } = supabase.auth.onAuthStateChange(async (event, session) => {
+    const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
-      if (event === "SIGNED_IN") {
-        writeSessionStart();
-      } else if (event === "SIGNED_OUT") {
+      if (event === "SIGNED_OUT") {
         clearSessionStart();
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
+        return;
       }
-
-      const currentUser = session?.user ?? null;
-      if (event !== "SIGNED_IN") {
-        const expired = await enforceTenHourExpiry(currentUser);
-        if (expired || !active) return;
-      }
-
-      setUser(currentUser);
-      if (currentUser) await loadProfile(currentUser.id);
-      else setProfile(null);
-      if (active) setLoading(false);
+      void loadProfileWithExpiryCheck(session?.user ?? null, event === "SIGNED_IN");
     });
 
     const checkExpiry = () => {
       if (isSessionExpired()) {
+        // Screen accounts don't write SESSION_STARTED_KEY, so they are unaffected.
         clearSessionStart();
         void supabase?.auth.signOut();
       }

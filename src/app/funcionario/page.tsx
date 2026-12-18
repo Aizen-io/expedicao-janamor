@@ -33,7 +33,7 @@ function initialDeadline() {
 
 export default function EmployeePage() {
   return (
-    <AuthGate>
+    <AuthGate allowedRoles={["employee", "admin"]}>
       <AppShell><EmployeeContent /></AppShell>
     </AuthGate>
   );

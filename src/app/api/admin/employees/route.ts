@@ -23,12 +23,15 @@ export async function POST(request: Request) {
     fullName?: string;
     email?: string;
     password?: string;
-    role?: "employee" | "admin" | "delivery";
+    role?: "employee" | "admin" | "delivery" | "screen";
   } | null;
   const fullName = body?.fullName?.trim();
   const email = body?.email?.trim().toLowerCase();
   const password = body?.password ?? "";
-  const role = body?.role === "delivery" || body?.role === "admin" ? body.role : "employee";
+  const role =
+    body?.role === "delivery" || body?.role === "admin" || body?.role === "screen"
+      ? body.role
+      : "employee";
 
   if (!fullName || fullName.length < 2 || !email || !email.includes("@") || password.length < 8) {
     return Response.json({ error: "Invalid employee details." }, { status: 400 });
@@ -67,7 +70,7 @@ export async function PATCH(request: Request) {
   const body = await request.json().catch(() => null) as {
     id?: string;
     fullName?: string;
-    role?: "employee" | "admin" | "delivery";
+    role?: "employee" | "admin" | "delivery" | "screen";
     password?: string;
   } | null;
   if (!body?.id) return Response.json({ error: "Employee ID is required." }, { status: 400 });
@@ -75,7 +78,13 @@ export async function PATCH(request: Request) {
   if (body.fullName !== undefined && (!fullName || fullName.length < 2 || fullName.length > 80)) {
     return Response.json({ error: "Full name must have between 2 and 80 characters." }, { status: 400 });
   }
-  if (body.role !== undefined && body.role !== "employee" && body.role !== "admin" && body.role !== "delivery") {
+  if (
+    body.role !== undefined
+    && body.role !== "employee"
+    && body.role !== "admin"
+    && body.role !== "delivery"
+    && body.role !== "screen"
+  ) {
     return Response.json({ error: "Invalid employee role." }, { status: 400 });
   }
   if (body.id === auth.user.id && body.role && body.role !== "admin") {

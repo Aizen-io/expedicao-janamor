@@ -18,6 +18,7 @@ import {
 } from "lucide-react";
 import { DueIndicator } from "@/components/due-indicator";
 import { AlertFeed } from "@/components/alert-feed";
+import { AuthGate } from "@/components/auth-gate";
 import { LanguageToggle } from "@/components/language-toggle";
 import { ScreenUnlockModal } from "@/components/screen-unlock-modal";
 import { StatusPill } from "@/components/status-pill";
@@ -29,12 +30,22 @@ import { defaultStoreScreenSettings, type StoreScreenPublicSettings } from "@/li
 import { supabase } from "@/lib/supabase/client";
 import { getUrgency } from "@/lib/urgency";
 import type { ShippingRequest } from "@/lib/types";
+import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
 const urgencyOrder = { overdue: 0, soon: 1, normal: 2, ready: 3, completed: 4 };
 
 export default function StoreScreenPage() {
+  return (
+    <AuthGate allowedRoles={["screen", "admin", "employee"]}>
+      <StoreScreenContent />
+    </AuthGate>
+  );
+}
+
+function StoreScreenContent() {
   const router = useRouter();
+  const { profile } = useAuth();
   const { language, t } = useLanguage();
   const now = useNow(1_000);
   const { requests, loading } = useRequests({ activeOnly: true });
@@ -52,20 +63,8 @@ export default function StoreScreenPage() {
   const alarmInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const previousAttentionIds = useRef<Set<string>>(new Set());
 
-  // Kiosk security:
-  // 1) Sign out any active browser session when entering /painel (public screen works via anon)
-  //    so nobody can ever bypass the lock via URL bar or history to reach /administracao.
-  // 2) Trap browser Back / touchscreen swipe-back and open the Passcode Unlock Modal instead.
+  // Trap browser Back / touchscreen swipe-back and open the Passcode Unlock Modal instead.
   useEffect(() => {
-    if (supabase) {
-      void supabase.auth.getSession().then(({ data }) => {
-        if (data.session) {
-          window.localStorage.removeItem("expedicao-session-started-at");
-          void supabase?.auth.signOut();
-        }
-      });
-    }
-
     window.history.pushState({ kioskLock: true }, "", window.location.href);
     const onPopState = () => {
       window.history.pushState({ kioskLock: true }, "", window.location.href);
@@ -310,9 +309,16 @@ export default function StoreScreenPage() {
       <ScreenUnlockModal
         open={unlockOpen}
         onClose={() => setUnlockOpen(false)}
-        onUnlocked={() => {
+        onUnlocked={async () => {
           setUnlockOpen(false);
-          router.push("/login");
+          if (profile?.role === "screen") {
+            await supabase?.auth.signOut();
+            router.replace("/login");
+          } else if (profile?.role === "admin") {
+            router.push("/administracao");
+          } else {
+            router.push("/funcionario");
+          }
         }}
       />
     </main>

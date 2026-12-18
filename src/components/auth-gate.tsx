@@ -75,7 +75,12 @@ export function AuthGate({
 
   const requiredRoles = allowedRoles ?? (adminOnly ? (["admin"] as UserRole[]) : null);
   if (requiredRoles && (!profile || !requiredRoles.includes(profile.role))) {
-    const fallbackHref = profile?.role === "delivery" ? "/entregador" : "/funcionario";
+    const fallbackHref =
+      profile?.role === "screen"
+        ? "/painel"
+        : profile?.role === "delivery"
+          ? "/entregador"
+          : "/funcionario";
     return (
       <main className="centered-state">
         <div className="state-card">
@@ -83,7 +88,7 @@ export function AuthGate({
           <h2>{t("noAccess")}</h2>
           <Link className="primary-button" href={fallbackHref}>
             <ArrowLeft size={16} />
-            {t("backToEmployee")}
+            {profile?.role === "screen" ? t("screen") : t("backToEmployee")}
           </Link>
         </div>
       </main>

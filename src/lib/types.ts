@@ -1,5 +1,5 @@
 export type Language = "pt" | "en";
-export type UserRole = "employee" | "admin" | "delivery";
+export type UserRole = "employee" | "admin" | "delivery" | "screen";
 export type DeliveryType =
   | "pedido_onibus"
   | "pedido_transportadora"

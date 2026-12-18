@@ -12,6 +12,7 @@ import { useLanguage } from "@/providers/language-provider";
 function homeRouteForRole(role?: string | null) {
   if (role === "admin") return "/administracao";
   if (role === "delivery") return "/entregador";
+  if (role === "screen") return "/painel";
   return "/funcionario";
 }
 
