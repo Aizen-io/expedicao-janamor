@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, PackageCheck } from "lucide-react";
+import { InstallAppButton } from "@/components/install-app-button";
 import { LanguageToggle } from "@/components/language-toggle";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { useAuth } from "@/providers/auth-provider";
@@ -133,6 +134,10 @@ export default function LoginPage() {
           <button className="primary-button login-button" type="submit" disabled={submitting}>
             {submitting ? t("loading") : t("signIn")}<ArrowRight size={18} />
           </button>
+
+          <div className="login-install-slot">
+            <InstallAppButton />
+          </div>
         </form>
       </section>
     </main>

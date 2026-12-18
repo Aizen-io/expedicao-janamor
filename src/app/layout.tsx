@@ -7,15 +7,18 @@ import { LanguageProvider } from "@/providers/language-provider";
 export const metadata: Metadata = {
   title: "Expedição | Janamor",
   description: "Central de solicitações de expedição da Janamor",
-  applicationName: "Expedição Janamor",
+  applicationName: "Expedição",
   appleWebApp: {
     capable: true,
     statusBarStyle: "default",
     title: "Expedição",
   },
   icons: {
-    icon: "/icon.svg",
-    apple: "/icon.svg",
+    icon: [
+      { url: "/icon-192.png", sizes: "192x192", type: "image/png" },
+      { url: "/icon.svg", type: "image/svg+xml" },
+    ],
+    apple: "/icon-192.png",
   },
   other: {
     google: "notranslate",

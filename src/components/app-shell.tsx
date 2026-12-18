@@ -6,6 +6,7 @@ import { ClipboardPlus, LayoutDashboard, LogOut, MonitorUp, PackageCheck, Truck 
 import { supabase } from "@/lib/supabase/client";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
+import { InstallAppButton } from "@/components/install-app-button";
 import { LanguageToggle } from "@/components/language-toggle";
 
 export function AppShell({ children }: { children: React.ReactNode }) {
@@ -76,6 +77,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </nav>
 
         <div className="sidebar-footer">
+          <InstallAppButton />
           <LanguageToggle />
           <div className="user-card">
             <span className="avatar">{profile?.full_name?.slice(0, 2).toUpperCase() || "--"}</span>
@@ -96,6 +98,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span><strong>Expedição</strong><small>{t("brandSubtitle")}</small></span>
         </Link>
         <div className="mobile-actions">
+          <InstallAppButton compact />
           <LanguageToggle compact />
           <button className="icon-button" type="button" onClick={signOut} title={t("signOut")} aria-label={t("signOut")}><LogOut size={18} /></button>
         </div>
