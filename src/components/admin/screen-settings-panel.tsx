@@ -55,17 +55,23 @@ export function ScreenSettingsPanel() {
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
 
   const adminFetch = useCallback(async (url: string, init?: RequestInit) => {
+    const doRequest = async (token?: string) =>
+      fetch(url, {
+        ...init,
+        credentials: "same-origin",
+        headers: {
+          "Content-Type": "application/json",
+          ...(token ? { Authorization: `Bearer ${token}` } : {}),
+          ...init?.headers,
+        },
+      });
+
     const { data } = await supabase!.auth.getSession();
-    const token = data.session?.access_token;
-    if (!token) throw new Error("Session expired.");
-    return fetch(url, {
-      ...init,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-        ...init?.headers,
-      },
-    });
+    const response = await doRequest(data.session?.access_token);
+    if (response.status !== 401) return response;
+
+    const { data: refreshed } = await supabase!.auth.refreshSession();
+    return doRequest(refreshed.session?.access_token);
   }, []);
 
   const loadSettings = useCallback(async () => {
