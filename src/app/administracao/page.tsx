@@ -428,7 +428,6 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
                     </div>
                     <div className="meta-chips">
                       <span>{labelFor(language, request.payment_method)}</span>
-                      <span>{request.transport_phase}</span>
                     </div>
                   </td>
                   <td data-label={t("requester")}><span className="person-cell"><span className="avatar tiny">{request.requester_name.slice(0, 2).toUpperCase()}</span>{request.requester_name}</span></td>

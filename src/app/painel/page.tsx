@@ -344,7 +344,6 @@ function ScreenCard({
       <h2>{request.customer_name}</h2>
       <div className="screen-card-tags">
         <span className={`type-tag type-${request.delivery_type}`}><Box size={15} />{labelFor(language, request.delivery_type)}</span>
-        <span>{request.transport_phase}</span>
         <span><Banknote size={15} />{labelFor(language, request.payment_method)}</span>
       </div>
       {showNotes && request.notes && (

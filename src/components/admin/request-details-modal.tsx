@@ -20,7 +20,6 @@ import {
   deliveryTypes,
   paymentMethods,
   requestStatuses,
-  transportPhases,
   type OrderEvent,
   type ShippingRequest,
 } from "@/lib/types";
@@ -114,7 +113,6 @@ export function RequestDetailsModal({
         customer_name: draft.customer_name.trim(),
         payment_method: draft.payment_method,
         delivery_type: draft.delivery_type,
-        transport_phase: draft.transport_phase,
         status: draft.status,
         delivery_at: saoPauloInputToIso(draft.delivery_at),
         notes: draft.notes.trim() || null,
@@ -253,17 +251,6 @@ export function RequestDetailsModal({
                 >
                   {deliveryTypes.map((item) => (
                     <option value={item} key={item}>{labelFor(language, item)}</option>
-                  ))}
-                </select>
-              </label>
-              <label className="field">
-                <span>{t("transportPhase")}</span>
-                <select
-                  value={draft.transport_phase}
-                  onChange={(event) => update("transport_phase", event.target.value as ShippingRequest["transport_phase"])}
-                >
-                  {transportPhases.map((item) => (
-                    <option value={item} key={item}>{item}</option>
                   ))}
                 </select>
               </label>

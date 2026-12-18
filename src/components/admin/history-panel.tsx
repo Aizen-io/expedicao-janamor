@@ -273,7 +273,6 @@ export function HistoryPanel() {
       "Cliente",
       "Solicitante",
       "Tipo de Entrega",
-      "Fase",
       "Pagamento",
       "Solicitado em",
       "Prazo",
@@ -293,7 +292,6 @@ export function HistoryPanel() {
         item.customer_name,
         item.requester_name,
         labelFor(language, item.delivery_type),
-        item.transport_phase,
         labelFor(language, item.payment_method),
         formatDateTime(item.requested_at, language),
         formatDateTime(item.delivery_at, language),
@@ -571,7 +569,6 @@ export function HistoryPanel() {
                                 </div>
                                 <div className="meta-chips">
                                   <span>{labelFor(language, request.payment_method)}</span>
-                                  <span>{request.transport_phase}</span>
                                 </div>
                               </td>
                               <td data-label={t("requester")}>

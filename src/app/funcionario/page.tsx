@@ -20,11 +20,9 @@ import {
 import {
   deliveryTypes,
   paymentMethods,
-  transportPhases,
   type DeliveryType,
   type PaymentMethod,
   type ShippingRequest,
-  type TransportPhase,
 } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
@@ -51,7 +49,6 @@ function EmployeeContent() {
   const [customer, setCustomer] = useState("");
   const [payment, setPayment] = useState<PaymentMethod>("pix");
   const [deliveryType, setDeliveryType] = useState<DeliveryType>("pedido_loja");
-  const [transportPhase, setTransportPhase] = useState<TransportPhase>("SAME");
   const [deliveryAt, setDeliveryAt] = useState(initialDeadline);
   const [notes, setNotes] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -82,7 +79,7 @@ function EmployeeContent() {
       customer_name: customer.trim(),
       payment_method: payment,
       delivery_type: deliveryType,
-      transport_phase: transportPhase,
+      transport_phase: "OTHER",
       delivery_at: saoPauloInputToIso(deliveryAt),
       requested_by: user.id,
       requester_name: profile.full_name,
@@ -152,13 +149,6 @@ function EmployeeContent() {
             <legend>{t("deliveryType")} <b>*</b></legend>
             <div className="choice-grid delivery-choices">
               {deliveryTypes.map((item) => <button type="button" className={deliveryType === item ? "choice selected" : "choice"} onClick={() => setDeliveryType(item)} key={item}><span className="radio-dot" />{labelFor(language, item)}</button>)}
-            </div>
-          </fieldset>
-
-          <fieldset className="field-group">
-            <legend>{t("transportPhase")} <b>*</b></legend>
-            <div className="segmented phase-select">
-              {transportPhases.map((item) => <button type="button" className={transportPhase === item ? "selected" : ""} onClick={() => setTransportPhase(item)} key={item}>{item}</button>)}
             </div>
           </fieldset>
 
@@ -243,7 +233,6 @@ function EmployeeEditModal({
   const [deliveryAt, setDeliveryAt] = useState(() => toLocalDateTime(request.delivery_at));
   const [payment, setPayment] = useState<PaymentMethod>(request.payment_method);
   const [deliveryType, setDeliveryType] = useState<DeliveryType>(request.delivery_type);
-  const [transportPhase, setTransportPhase] = useState<TransportPhase>(request.transport_phase);
   const [notes, setNotes] = useState(request.notes ?? "");
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
@@ -276,7 +265,6 @@ function EmployeeEditModal({
         delivery_at: saoPauloInputToIso(deliveryAt),
         payment_method: payment,
         delivery_type: deliveryType,
-        transport_phase: transportPhase,
         notes: notes.trim() || null,
       })
       .eq("id", request.id)
@@ -327,12 +315,6 @@ function EmployeeEditModal({
               <span>{t("deliveryType")}</span>
               <select value={deliveryType} onChange={(e) => setDeliveryType(e.target.value as DeliveryType)}>
                 {deliveryTypes.map((item) => <option value={item} key={item}>{labelFor(language, item)}</option>)}
-              </select>
-            </label>
-            <label className="field">
-              <span>{t("transportPhase")}</span>
-              <select value={transportPhase} onChange={(e) => setTransportPhase(e.target.value as TransportPhase)}>
-                {transportPhases.map((item) => <option value={item} key={item}>{item}</option>)}
               </select>
             </label>
             <label className="field">

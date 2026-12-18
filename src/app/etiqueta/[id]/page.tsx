@@ -83,7 +83,6 @@ function ShippingLabelContent() {
               <small>{language === "pt" ? "Etiqueta de separação" : "Shipping slip"}</small>
             </div>
           </div>
-          <span className="label-phase-badge">{order.transport_phase}</span>
         </header>
 
         <section className="label-ref-block">

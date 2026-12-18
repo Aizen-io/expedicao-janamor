@@ -31,7 +31,6 @@ export function RequestCard({
       <h3>{request.customer_name}</h3>
       <div className="request-tags">
         <span><Box size={14} />{labelFor(language, request.delivery_type)}</span>
-        <span>{request.transport_phase}</span>
         <span><Banknote size={14} />{labelFor(language, request.payment_method)}</span>
       </div>
       <div className="request-card-bottom">

@@ -26,7 +26,6 @@ import type {
   DeliveryType,
   PaymentMethod,
   RequestStatus,
-  TransportPhase,
 } from "@/lib/types";
 import { convertImageToWebp } from "@/lib/webp";
 import { useLanguage } from "@/providers/language-provider";
@@ -38,7 +37,6 @@ interface LookupOrder {
   reference_number: string;
   customer_name: string;
   delivery_type: DeliveryType;
-  transport_phase: TransportPhase;
   payment_method: PaymentMethod;
   status: RequestStatus;
   delivery_at: string;
@@ -394,7 +392,6 @@ function DeliveryPortalContent() {
               <span className={`type-tag type-${order.delivery_type}`}>
                 {labelFor(language, order.delivery_type)}
               </span>
-              <span>{order.transport_phase}</span>
               <span>{labelFor(language, order.payment_method)}</span>
             </div>
 
