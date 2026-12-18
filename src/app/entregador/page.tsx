@@ -319,6 +319,9 @@ function DeliveryPortalContent() {
 
       setOrder(latestOrder);
       setProofs(latestProofs);
+      if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+        navigator.vibrate(12);
+      }
       setUploadNotice({
         kind: "success",
         text:
@@ -427,6 +430,9 @@ function DeliveryPortalContent() {
 
   function handleDone() {
     if (!order) return;
+    if (typeof navigator !== "undefined" && "vibrate" in navigator) {
+      navigator.vibrate([10, 30, 14]);
+    }
     const savedRef = order.reference_number;
     const count = proofs.length;
     setOrder(null);
