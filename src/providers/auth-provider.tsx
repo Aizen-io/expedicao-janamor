@@ -101,9 +101,19 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     };
 
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getUser().then(async ({ data, error }) => {
       if (!active) return;
-      void loadProfileWithExpiryCheck(data.session?.user ?? null, false);
+      if (error || !data.user) {
+        clearSessionStart();
+        await supabase?.auth.signOut();
+        if (active) {
+          setUser(null);
+          setProfile(null);
+          setLoading(false);
+        }
+        return;
+      }
+      void loadProfileWithExpiryCheck(data.user, false);
     });
 
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
