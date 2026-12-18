@@ -34,6 +34,9 @@ export function AppShell({ children }: { children: React.ReactNode }) {
     { href: "/painel", label: t("screen"), icon: MonitorUp, show: !isDelivery },
   ];
 
+  const visibleLinks = links.filter((link) => link.show);
+  const showMobileNav = visibleLinks.length > 1;
+
   const roleLabel =
     profile?.role === "admin"
       ? t("administration")
@@ -51,7 +54,10 @@ export function AppShell({ children }: { children: React.ReactNode }) {
   }
 
   return (
-    <div className="app-layout">
+    <div className={`app-layout${showMobileNav ? " has-mobile-nav" : ""}`}>
+      <a className="skip-link" href="#main-content">
+        {language === "pt" ? "Pular para o conteúdo principal" : "Skip to main content"}
+      </a>
       <aside className="sidebar">
         <Link className="brand" href={homeHref}>
           <span className="brand-mark"><PackageCheck size={23} /></span>
@@ -59,7 +65,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </Link>
 
         <nav className="sidebar-nav">
-          {links.filter((link) => link.show).map((link) => {
+          {visibleLinks.map((link) => {
             const Icon = link.icon;
             const active = isLinkActive(link.href);
             return (
@@ -104,19 +110,21 @@ export function AppShell({ children }: { children: React.ReactNode }) {
         </div>
       </div>
 
-      <main className="main-content">{children}</main>
+      <main id="main-content" className="main-content">{children}</main>
 
-      <nav className="mobile-nav">
-        {links.filter((link) => link.show).map((link) => {
-          const Icon = link.icon;
-          const active = isLinkActive(link.href);
-          return (
-            <Link className={active ? "active" : ""} href={link.href} aria-current={active ? "page" : undefined} key={link.href}>
-              <Icon size={20} /><span>{link.label}</span>
-            </Link>
-          );
-        })}
-      </nav>
+      {showMobileNav && (
+        <nav className="mobile-nav">
+          {visibleLinks.map((link) => {
+            const Icon = link.icon;
+            const active = isLinkActive(link.href);
+            return (
+              <Link className={active ? "active" : ""} href={link.href} aria-current={active ? "page" : undefined} key={link.href}>
+                <Icon size={20} /><span>{link.label}</span>
+              </Link>
+            );
+          })}
+        </nav>
+      )}
     </div>
   );
 }
