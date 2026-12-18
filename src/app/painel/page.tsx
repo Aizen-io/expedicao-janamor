@@ -26,6 +26,7 @@ import { useAlerts } from "@/hooks/use-alerts";
 import { useRequests } from "@/hooks/use-requests";
 import { formatDateTime, labelFor } from "@/lib/i18n";
 import { defaultStoreScreenSettings, type StoreScreenPublicSettings } from "@/lib/screen-settings";
+import { supabase } from "@/lib/supabase/client";
 import { getUrgency } from "@/lib/urgency";
 import type { ShippingRequest } from "@/lib/types";
 import { useLanguage } from "@/providers/language-provider";
@@ -50,6 +51,31 @@ export default function StoreScreenPage() {
   const removedRequestTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
   const alarmInterval = useRef<ReturnType<typeof setInterval> | null>(null);
   const previousAttentionIds = useRef<Set<string>>(new Set());
+
+  // Kiosk security:
+  // 1) Sign out any active browser session when entering /painel (public screen works via anon)
+  //    so nobody can ever bypass the lock via URL bar or history to reach /administracao.
+  // 2) Trap browser Back / touchscreen swipe-back and open the Passcode Unlock Modal instead.
+  useEffect(() => {
+    if (supabase) {
+      void supabase.auth.getSession().then(({ data }) => {
+        if (data.session) {
+          window.localStorage.removeItem("expedicao-session-started-at");
+          void supabase?.auth.signOut();
+        }
+      });
+    }
+
+    window.history.pushState({ kioskLock: true }, "", window.location.href);
+    const onPopState = () => {
+      window.history.pushState({ kioskLock: true }, "", window.location.href);
+      setUnlockOpen(true);
+    };
+    window.addEventListener("popstate", onPopState);
+    return () => {
+      window.removeEventListener("popstate", onPopState);
+    };
+  }, []);
 
   useEffect(() => {
     let active = true;
