@@ -200,38 +200,44 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
       return;
     }
 
+    const previousStatus = request.status;
     setActionId(`${request.id}:${status}`);
     setNotice(null);
+    // Optimistic UI: update immediately (0ms feel) and roll back only if DB update fails.
+    updateLocalStatus(request.id, status);
     const { error } = await supabase.from("shipping_requests").update({ status }).eq("id", request.id);
-    if (error) setNotice({ kind: "error", text: t("requestError") });
-    else {
-      await recordOrderEvent({
+    if (error) {
+      updateLocalStatus(request.id, previousStatus);
+      setNotice({ kind: "error", text: t("requestError") });
+    } else {
+      void recordOrderEvent({
         requestId: request.id,
         action: `status_${status}`,
         profile,
-        details: { fromStatus: request.status, toStatus: status },
+        details: { fromStatus: previousStatus, toStatus: status },
       });
       setNotice({ kind: "success", text: t("actionSuccess") });
-      await refresh();
     }
     setActionId(null);
   }
 
   async function restoreRequest(request: ShippingRequest) {
     if (!supabase) return;
+    const previousStatus = request.status;
     setActionId(`${request.id}:restore`);
     setNotice(null);
+    updateLocalStatus(request.id, "solicitado");
     const { error } = await supabase.from("shipping_requests").update({ status: "solicitado" }).eq("id", request.id);
-    if (error) setNotice({ kind: "error", text: t("requestError") });
-    else {
-      await recordOrderEvent({
+    if (error) {
+      updateLocalStatus(request.id, previousStatus);
+      setNotice({ kind: "error", text: t("requestError") });
+    } else {
+      void recordOrderEvent({
         requestId: request.id,
         action: "restored",
         profile,
       });
-      updateLocalStatus(request.id, "solicitado");
       setNotice({ kind: "success", text: language === "pt" ? "Solicitação restaurada." : "Request restored." });
-      await refresh();
     }
     setActionId(null);
   }

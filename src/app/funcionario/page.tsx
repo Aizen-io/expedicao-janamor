@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useState } from "react";
-import { AlertCircle, ArrowRight, CalendarClock, CheckCircle2, ClipboardPlus, Hash, UserRound, X } from "lucide-react";
+import { AlertCircle, ArrowRight, CalendarClock, CheckCircle2, ClipboardPaste, ClipboardPlus, Hash, UserRound, X } from "lucide-react";
 import { AppShell } from "@/components/app-shell";
 import { AlertFeed } from "@/components/alert-feed";
 import { AuthGate } from "@/components/auth-gate";
@@ -60,6 +60,16 @@ function EmployeeContent() {
     const todayKey = toSaoPauloDateKey(now);
     return requests.filter((request) => toSaoPauloDateKey(request.requested_at) === todayKey).slice(0, 6);
   }, [now, requests]);
+
+  async function handlePasteReference() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const digits = text.replace(/\D/g, "").slice(0, 15);
+      if (digits) setReference(digits);
+    } catch {
+      // Ignore if clipboard permission is denied.
+    }
+  }
 
   async function submitRequest(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -122,7 +132,30 @@ function EmployeeContent() {
           <div className="form-grid two-columns">
             <label className="field">
               <span>{t("reference")} <b>*</b></span>
-              <span className="input-with-icon"><Hash size={18} /><input inputMode="numeric" maxLength={15} value={reference} onChange={(event) => setReference(event.target.value.replace(/\D/g, ""))} placeholder="000000000000000" required /></span>
+              <span className="input-with-icon input-with-actions">
+                <Hash size={18} />
+                <input inputMode="numeric" maxLength={15} value={reference} onChange={(event) => setReference(event.target.value.replace(/\D/g, ""))} placeholder="000000000000000" required />
+                {reference.length > 0 ? (
+                  <button
+                    className="input-inline-btn"
+                    type="button"
+                    onClick={() => setReference("")}
+                    aria-label={language === "pt" ? "Limpar referência" : "Clear reference"}
+                  >
+                    <X size={15} />
+                  </button>
+                ) : (
+                  <button
+                    className="input-inline-btn"
+                    type="button"
+                    onClick={() => void handlePasteReference()}
+                    title={language === "pt" ? "Colar referência" : "Paste reference"}
+                  >
+                    <ClipboardPaste size={15} />
+                    <span>{language === "pt" ? "Colar" : "Paste"}</span>
+                  </button>
+                )}
+              </span>
               <small className={reference.length === 15 ? "field-hint-complete" : undefined}>{reference.length}/15 · {t("referenceHint")}</small>
             </label>
             <label className="field">

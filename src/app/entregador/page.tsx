@@ -1,26 +1,33 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
   AlertCircle,
   Camera,
   CheckCircle2,
+  ClipboardPaste,
+  Clock3,
   ExternalLink,
+  FolderOpen,
   Hash,
+  History,
   Image as ImageIcon,
   LoaderCircle,
+  RefreshCw,
   Search,
   Trash2,
   Truck,
-  Upload,
+  X,
 } from "lucide-react";
+import type { DeliveryArchiveItem } from "@/app/api/delivery/my-recent/route";
 import { AppShell } from "@/components/app-shell";
 import { AuthGate } from "@/components/auth-gate";
 import { StatusPill } from "@/components/status-pill";
 import { formatDateTime, labelFor } from "@/lib/i18n";
 import { logger } from "@/lib/logger";
 import { supabase } from "@/lib/supabase/client";
+import { formatSaoPauloTime, toSaoPauloDateKey } from "@/lib/timezone";
 import type {
   DeliveryProofItem,
   DeliveryType,
@@ -28,6 +35,7 @@ import type {
   RequestStatus,
 } from "@/lib/types";
 import { convertImageToWebp } from "@/lib/webp";
+import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
 const MAX_PROOFS = 4;
@@ -47,6 +55,32 @@ interface LookupOrder {
   delivery_proof_uploaded_at: string | null;
 }
 
+interface CachedArchive {
+  dayKey: string;
+  items: DeliveryArchiveItem[];
+}
+
+function archiveStorageKey(userId: string) {
+  return `expedicao:delivery-archive:${userId}`;
+}
+
+function readCachedArchive(userId: string | undefined): DeliveryArchiveItem[] | null {
+  if (!userId || typeof window === "undefined") return null;
+  const todayKey = toSaoPauloDateKey(Date.now());
+  try {
+    const raw = window.localStorage.getItem(archiveStorageKey(userId));
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as CachedArchive;
+    if (parsed.dayKey === todayKey && Array.isArray(parsed.items)) {
+      return parsed.items;
+    }
+    window.localStorage.removeItem(archiveStorageKey(userId));
+  } catch {
+    // Ignore corrupted local cache.
+  }
+  return null;
+}
+
 export default function DeliveryPortalPage() {
   return (
     <AuthGate allowedRoles={["delivery", "admin"]}>
@@ -58,6 +92,7 @@ export default function DeliveryPortalPage() {
 }
 
 function DeliveryPortalContent() {
+  const { user } = useAuth();
   const { language, t } = useLanguage();
   const [reference, setReference] = useState("");
   const [searching, setSearching] = useState(false);
@@ -66,23 +101,70 @@ function DeliveryPortalContent() {
   const [lookupError, setLookupError] = useState("");
   const [uploading, setUploading] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
+  const [failedFiles, setFailedFiles] = useState<File[]>([]);
   const [uploadNotice, setUploadNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
   const [doneNotice, setDoneNotice] = useState<string | null>(null);
 
-  async function getToken() {
+  const [archiveItems, setArchiveItems] = useState<DeliveryArchiveItem[]>(() => readCachedArchive(user?.id) ?? []);
+  const [archiveLoading, setArchiveLoading] = useState(() => readCachedArchive(user?.id) === null);
+
+  const getToken = useCallback(async () => {
     const { data } = await supabase!.auth.getSession();
     return data.session?.access_token ?? null;
-  }
+  }, []);
 
-  async function handleSearch(event: React.FormEvent) {
-    event.preventDefault();
+  const loadArchive = useCallback(async () => {
+    if (!user) return;
+    try {
+      const token = await getToken();
+      if (!token) return;
+
+      const response = await fetch("/api/delivery/my-recent", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      if (!response.ok) return;
+      const result = (await response.json().catch(() => null)) as {
+        dayKey?: string;
+        items?: DeliveryArchiveItem[];
+      } | null;
+      if (!result?.items || !result.dayKey) return;
+
+      setArchiveItems(result.items);
+      try {
+        window.localStorage.setItem(
+          archiveStorageKey(user.id),
+          JSON.stringify({ dayKey: result.dayKey, items: result.items } satisfies CachedArchive),
+        );
+      } catch {
+        // Ignore storage quota issues.
+      }
+    } catch (error) {
+      logger.warn("DeliveryPortal", "Background archive refresh failed", {
+        reason: error instanceof Error ? error.message : "unknown",
+      });
+    } finally {
+      setArchiveLoading(false);
+    }
+  }, [getToken, user]);
+
+  // Background-sync today's archive from server on mount
+  useEffect(() => {
+    if (!user) return;
+    const timer = window.setTimeout(() => void loadArchive(), 0);
+    return () => window.clearTimeout(timer);
+  }, [loadArchive, user]);
+
+  async function lookupReference(rawRef: string) {
+    const cleanRef = rawRef.replace(/\D/g, "");
+    setReference(cleanRef);
     setLookupError("");
     setUploadNotice(null);
     setDoneNotice(null);
+    setFailedFiles([]);
     setOrder(null);
     setProofs([]);
 
-    if (!/^\d{15}$/.test(reference)) {
+    if (!/^\d{15}$/.test(cleanRef)) {
       setLookupError(t("invalidReference"));
       return;
     }
@@ -92,7 +174,7 @@ function DeliveryPortalContent() {
       const token = await getToken();
       if (!token) throw new Error("Session expired.");
 
-      const response = await fetch(`/api/delivery/lookup?ref=${reference}`, {
+      const response = await fetch(`/api/delivery/lookup?ref=${cleanRef}`, {
         headers: { Authorization: `Bearer ${token}` },
       });
       const result = (await response.json().catch(() => null)) as {
@@ -166,48 +248,42 @@ function DeliveryPortalContent() {
     }
   }
 
-  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
-    const selectedFiles = Array.from(event.target.files ?? []);
-    event.target.value = "";
-    if (selectedFiles.length === 0 || !order) return;
+  async function handleSearch(event: React.FormEvent) {
+    event.preventDefault();
+    await lookupReference(reference);
+  }
 
-    const remainingSlots = MAX_PROOFS - proofs.length;
-    if (remainingSlots <= 0) {
-      setUploadNotice({
-        kind: "error",
-        text:
-          language === "pt"
-            ? `Limite máximo de ${MAX_PROOFS} fotos atingido. Remova uma foto antes de enviar outra.`
-            : `Maximum of ${MAX_PROOFS} photos reached. Remove a photo before uploading another.`,
-      });
-      return;
+  async function handlePasteReference() {
+    try {
+      const text = await navigator.clipboard.readText();
+      const digits = text.replace(/\D/g, "").slice(0, 15);
+      if (digits) {
+        setReference(digits);
+        if (lookupError) setLookupError("");
+        if (doneNotice) setDoneNotice(null);
+      }
+    } catch {
+      // Clipboard API may be blocked in non-HTTPS or denied permissions; fail silently.
     }
+  }
 
-    const filesToUpload = selectedFiles.slice(0, remainingSlots);
+  async function uploadPreparedFiles(preparedFiles: File[]) {
+    if (preparedFiles.length === 0 || !order) return;
+
     setUploading(true);
     setUploadNotice(null);
+    setFailedFiles([]);
+
+    let latestOrder = order;
+    let latestProofs = proofs;
+    let uploadedCount = 0;
 
     try {
       const token = await getToken();
       if (!token) throw new Error("Session expired.");
 
-      let latestOrder = order;
-      let latestProofs = proofs;
-
-      for (const selectedFile of filesToUpload) {
-        let uploadFile: File = selectedFile;
-        try {
-          const converted = await convertImageToWebp(selectedFile, {
-            maxDimension: 1600,
-            quality: 0.82,
-          });
-          uploadFile = converted.file;
-        } catch (conversionError) {
-          logger.warn("DeliveryPortal", "WebP conversion fell back to original file", {
-            reason: conversionError instanceof Error ? conversionError.message : "unknown",
-          });
-        }
-
+      for (let i = 0; i < preparedFiles.length; i += 1) {
+        const uploadFile = preparedFiles[i];
         const formData = new FormData();
         formData.append("requestId", order.id);
         formData.append("file", uploadFile);
@@ -225,6 +301,8 @@ function DeliveryPortalContent() {
         } | null;
 
         if (!response.ok || !result?.request) {
+          // Keep remaining files in memory so the driver can tap Retry without retaking photos
+          setFailedFiles(preparedFiles.slice(i));
           throw new Error(
             result?.error === "MAX_PROOFS_REACHED"
               ? language === "pt"
@@ -236,6 +314,7 @@ function DeliveryPortalContent() {
 
         latestOrder = result.request;
         latestProofs = result.proofs ?? latestProofs;
+        uploadedCount += 1;
       }
 
       setOrder(latestOrder);
@@ -244,23 +323,67 @@ function DeliveryPortalContent() {
         kind: "success",
         text:
           language === "pt"
-            ? `${filesToUpload.length === 1 ? "Foto enviada" : `${filesToUpload.length} fotos enviadas`} em WebP (${latestProofs.length}/${MAX_PROOFS}). A administração fará a conclusão final.`
-            : `${filesToUpload.length === 1 ? "Photo uploaded" : `${filesToUpload.length} photos uploaded`} as WebP (${latestProofs.length}/${MAX_PROOFS}). Administration will mark final delivery.`,
+            ? `${uploadedCount === 1 ? "Foto enviada" : `${uploadedCount} fotos enviadas`} em WebP (${latestProofs.length}/${MAX_PROOFS}). Clique em OK para concluir.`
+            : `${uploadedCount === 1 ? "Photo uploaded" : `${uploadedCount} photos uploaded`} as WebP (${latestProofs.length}/${MAX_PROOFS}). Tap OK when done.`,
       });
+      void loadArchive();
     } catch (error) {
+      if (uploadedCount > 0) {
+        setOrder(latestOrder);
+        setProofs(latestProofs);
+        void loadArchive();
+      }
       logger.error("DeliveryPortal", "Proof upload failed", error, { orderId: order.id });
       setUploadNotice({
         kind: "error",
         text:
-          error instanceof Error
-            ? error.message
-            : language === "pt"
-              ? "Não foi possível enviar o comprovante."
-              : "Could not upload delivery proof.",
+          language === "pt"
+            ? "Falha na conexão ao enviar foto. Você pode tentar novamente sem tirar a foto outra vez."
+            : "Connection error while uploading. Tap Retry without retaking the photo.",
       });
     } finally {
       setUploading(false);
     }
+  }
+
+  async function handleFileChange(event: React.ChangeEvent<HTMLInputElement>) {
+    const selectedFiles = Array.from(event.target.files ?? []);
+    event.target.value = "";
+    if (selectedFiles.length === 0 || !order) return;
+
+    const remainingSlots = MAX_PROOFS - proofs.length;
+    if (remainingSlots <= 0) {
+      setUploadNotice({
+        kind: "error",
+        text:
+          language === "pt"
+            ? `Limite máximo de ${MAX_PROOFS} fotos atingido. Remova uma foto antes de enviar outra.`
+            : `Maximum of ${MAX_PROOFS} photos reached. Remove a photo before uploading another.`,
+      });
+      return;
+    }
+
+    const filesToConvert = selectedFiles.slice(0, remainingSlots);
+    setUploading(true);
+    setUploadNotice(null);
+
+    const prepared: File[] = [];
+    for (const selectedFile of filesToConvert) {
+      try {
+        const converted = await convertImageToWebp(selectedFile, {
+          maxDimension: 1600,
+          quality: 0.82,
+        });
+        prepared.push(converted.file);
+      } catch (conversionError) {
+        logger.warn("DeliveryPortal", "WebP conversion fell back to original file", {
+          reason: conversionError instanceof Error ? conversionError.message : "unknown",
+        });
+        prepared.push(selectedFile);
+      }
+    }
+
+    await uploadPreparedFiles(prepared);
   }
 
   async function handleRemoveProof(proofId: string) {
@@ -291,6 +414,7 @@ function DeliveryPortalContent() {
         kind: "success",
         text: language === "pt" ? "Foto removida. Você pode enviar outra." : "Photo removed. You can upload another.",
       });
+      void loadArchive();
     } catch (error) {
       setUploadNotice({
         kind: "error",
@@ -301,10 +425,27 @@ function DeliveryPortalContent() {
     }
   }
 
+  function handleDone() {
+    if (!order) return;
+    const savedRef = order.reference_number;
+    const count = proofs.length;
+    setOrder(null);
+    setProofs([]);
+    setFailedFiles([]);
+    setReference("");
+    setUploadNotice(null);
+    setDoneNotice(
+      language === "pt"
+        ? `OK! ${count} ${count === 1 ? "foto salva" : "fotos salvas"} para o pedido ${savedRef}. Pronto para o próximo.`
+        : `OK! ${count} ${count === 1 ? "photo saved" : "photos saved"} for order ${savedRef}. Ready for the next one.`,
+    );
+    void loadArchive();
+  }
+
   const remainingSlots = Math.max(0, MAX_PROOFS - proofs.length);
 
   return (
-    <div className="page-wrap delivery-page">
+    <div className={`page-wrap delivery-page${order ? " has-sticky-action" : ""}`}>
       <header className="page-header">
         <div>
           <span className="eyebrow accent">
@@ -337,7 +478,7 @@ function DeliveryPortalContent() {
 
           <label className="field">
             <span>{t("reference")} <b>*</b></span>
-            <span className="input-with-icon">
+            <span className="input-with-icon input-with-actions">
               <Hash size={18} />
               <input
                 inputMode="numeric"
@@ -352,6 +493,29 @@ function DeliveryPortalContent() {
                 autoFocus
                 required
               />
+              {reference.length > 0 ? (
+                <button
+                  className="input-inline-btn"
+                  type="button"
+                  onClick={() => {
+                    setReference("");
+                    setLookupError("");
+                  }}
+                  aria-label={language === "pt" ? "Limpar referência" : "Clear reference"}
+                >
+                  <X size={15} />
+                </button>
+              ) : (
+                <button
+                  className="input-inline-btn"
+                  type="button"
+                  onClick={() => void handlePasteReference()}
+                  title={language === "pt" ? "Colar referência" : "Paste reference"}
+                >
+                  <ClipboardPaste size={15} />
+                  <span>{language === "pt" ? "Colar" : "Paste"}</span>
+                </button>
+              )}
             </span>
             <small className={reference.length === 15 ? "field-hint-complete" : undefined}>
               {reference.length}/15 · {t("referenceHint")}
@@ -460,37 +624,47 @@ function DeliveryPortalContent() {
               )}
 
               {remainingSlots > 0 ? (
-                <label className={`delivery-upload-trigger${uploading ? " is-busy" : ""}`}>
-                  <input
-                    type="file"
-                    accept="image/*"
-                    multiple
-                    disabled={uploading}
-                    onChange={(event) => void handleFileChange(event)}
-                  />
-                  {uploading ? <LoaderCircle size={20} className="spin" /> : <Camera size={20} />}
-                  <div>
-                    <strong>
-                      {uploading
-                        ? language === "pt"
-                          ? "Convertendo para WebP e enviando..."
-                          : "Converting to WebP & uploading..."
-                        : proofs.length === 0
-                          ? language === "pt"
-                            ? "Tirar foto ou enviar comprovantes (até 4)"
-                            : "Take photo or upload proofs (up to 4)"
-                          : language === "pt"
-                            ? `Adicionar mais foto (${remainingSlots} restante${remainingSlots > 1 ? "s" : ""})`
-                            : `Add another photo (${remainingSlots} remaining)`}
-                    </strong>
-                    <small>
-                      <Upload size={13} />
-                      {language === "pt"
-                        ? "Convertido automaticamente para WebP · a administração confirma a entrega final"
-                        : "Auto-compressed to WebP · administration confirms final delivery"}
-                    </small>
-                  </div>
-                </label>
+                <div className="delivery-capture-grid">
+                  <label className={`delivery-capture-btn primary-capture${uploading ? " is-busy" : ""}`}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      capture="environment"
+                      disabled={uploading}
+                      onChange={(event) => void handleFileChange(event)}
+                    />
+                    {uploading ? <LoaderCircle size={22} className="spin" /> : <Camera size={22} />}
+                    <div>
+                      <strong>
+                        {uploading
+                          ? language === "pt" ? "Enviando..." : "Uploading..."
+                          : language === "pt" ? "Tirar foto" : "Take photo"}
+                      </strong>
+                      <small>
+                        {language === "pt"
+                          ? `Câmera (${remainingSlots} restante${remainingSlots > 1 ? "s" : ""})`
+                          : `Camera (${remainingSlots} left)`}
+                      </small>
+                    </div>
+                  </label>
+
+                  <label className={`delivery-capture-btn${uploading ? " is-busy" : ""}`}>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      multiple
+                      disabled={uploading}
+                      onChange={(event) => void handleFileChange(event)}
+                    />
+                    <FolderOpen size={22} />
+                    <div>
+                      <strong>{language === "pt" ? "Galeria" : "Gallery"}</strong>
+                      <small>
+                        {language === "pt" ? "Escolher 1–4 fotos" : "Pick 1–4 photos"}
+                      </small>
+                    </div>
+                  </label>
+                </div>
               ) : (
                 <div className="form-message success">
                   <CheckCircle2 size={17} />
@@ -512,45 +686,138 @@ function DeliveryPortalContent() {
                 </div>
               )}
 
-              {proofs.length > 0 ? (
+              {failedFiles.length > 0 && (
                 <button
-                  className="primary-button delivery-search-btn"
+                  className="secondary-button retry-upload-btn"
                   type="button"
-                  disabled={uploading || removingId !== null}
-                  onClick={() => {
-                    const savedRef = order.reference_number;
-                    const count = proofs.length;
-                    setOrder(null);
-                    setProofs([]);
-                    setReference("");
-                    setUploadNotice(null);
-                    setDoneNotice(
-                      language === "pt"
-                        ? `OK! ${count} ${count === 1 ? "foto salva" : "fotos salvas"} para o pedido ${savedRef}. Pronto para o próximo.`
-                        : `OK! ${count} ${count === 1 ? "photo saved" : "photos saved"} for order ${savedRef}. Ready for the next one.`,
-                    );
-                  }}
+                  disabled={uploading}
+                  onClick={() => void uploadPreparedFiles(failedFiles)}
                 >
-                  <CheckCircle2 size={18} />
-                  <span>{language === "pt" ? "OK · Concluir envio" : "OK · Done"}</span>
-                </button>
-              ) : (
-                <button
-                  className="secondary-button"
-                  type="button"
-                  onClick={() => {
-                    setOrder(null);
-                    setProofs([]);
-                    setReference("");
-                    setUploadNotice(null);
-                  }}
-                >
-                  {language === "pt" ? "Buscar outro pedido" : "Search another order"}
+                  <RefreshCw size={16} />
+                  <span>
+                    {language === "pt"
+                      ? `Tentar reenviar (${failedFiles.length} ${failedFiles.length === 1 ? "foto" : "fotos"})`
+                      : `Retry upload (${failedFiles.length} ${failedFiles.length === 1 ? "photo" : "photos"})`}
+                  </span>
                 </button>
               )}
+
+              <div className="delivery-sticky-footer">
+                {proofs.length > 0 ? (
+                  <button
+                    className="primary-button delivery-search-btn"
+                    type="button"
+                    disabled={uploading || removingId !== null}
+                    onClick={handleDone}
+                  >
+                    <CheckCircle2 size={18} />
+                    <span>{language === "pt" ? "OK · Concluir envio" : "OK · Done"}</span>
+                  </button>
+                ) : (
+                  <button
+                    className="secondary-button delivery-search-btn"
+                    type="button"
+                    onClick={() => {
+                      setOrder(null);
+                      setProofs([]);
+                      setFailedFiles([]);
+                      setReference("");
+                      setUploadNotice(null);
+                    }}
+                  >
+                    {language === "pt" ? "Buscar outro pedido" : "Search another order"}
+                  </button>
+                )}
+              </div>
             </div>
           </section>
         )}
+
+        <section className="panel delivery-archive-card">
+          <div className="delivery-archive-head">
+            <div className="panel-title">
+              <span className="title-icon"><History size={20} /></span>
+              <div>
+                <h2>{language === "pt" ? "Minhas entregas de hoje" : "My deliveries today"}</h2>
+                <p>
+                  {language === "pt"
+                    ? "Todos os seus envios de hoje aparecem aqui e zeram juntos às 00:00 (Brasília)."
+                    : "All proofs you sent today stay here and clear together at 00:00 (São Paulo)."}
+                </p>
+              </div>
+            </div>
+            <span className="count-badge">{archiveItems.length}</span>
+          </div>
+
+          {archiveLoading ? (
+            <div className="delivery-archive-list">
+              {[0, 1].map((i) => (
+                <div className="delivery-archive-row skeleton-card" key={i} aria-hidden="true">
+                  <div className="skeleton-line" style={{ width: "45%", height: 14 }} />
+                  <div className="skeleton-line" style={{ width: "65%", height: 16, marginTop: 8 }} />
+                </div>
+              ))}
+            </div>
+          ) : archiveItems.length === 0 ? (
+            <div className="delivery-archive-empty">
+              <Truck size={24} />
+              <p>
+                {language === "pt"
+                  ? "Nenhum comprovante enviado hoje ainda."
+                  : "No delivery proofs uploaded today yet."}
+              </p>
+            </div>
+          ) : (
+            <div className="delivery-archive-list">
+              {archiveItems.map((item) => {
+                const canReopen = item.status !== "entregue" && item.status !== "cancelado";
+                return (
+                  <article className="delivery-archive-row" key={item.requestId}>
+                    <div className="delivery-archive-main">
+                      <div className="delivery-archive-top">
+                        <strong className="reference-number">{item.referenceNumber}</strong>
+                        <StatusPill status={item.status} />
+                      </div>
+                      <h3 className="delivery-archive-customer">{item.customerName}</h3>
+                      <div className="delivery-archive-meta">
+                        <span>
+                          <ImageIcon size={13} />
+                          {item.photoCount}/{MAX_PROOFS} {language === "pt" ? "fotos" : "photos"}
+                        </span>
+                        <span>
+                          <Clock3 size={13} />
+                          {formatSaoPauloTime(item.lastUploadedAt, language)}
+                        </span>
+                      </div>
+                    </div>
+                    <div className="delivery-archive-actions">
+                      <Link
+                        className="secondary-button compact-action"
+                        href={`/comprovante/${item.requestId}`}
+                        target="_blank"
+                        rel="noreferrer"
+                      >
+                        <ExternalLink size={14} />
+                        <span>{language === "pt" ? "Ver" : "View"}</span>
+                      </Link>
+                      {canReopen && (
+                        <button
+                          className="primary-button compact-action"
+                          type="button"
+                          disabled={searching}
+                          onClick={() => void lookupReference(item.referenceNumber)}
+                        >
+                          <Camera size={14} />
+                          <span>{language === "pt" ? "Ajustar" : "Edit"}</span>
+                        </button>
+                      )}
+                    </div>
+                  </article>
+                );
+              })}
+            </div>
+          )}
+        </section>
       </div>
     </div>
   );
