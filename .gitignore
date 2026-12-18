@@ -1,0 +1,35 @@
+# dependencies
+/node_modules
+
+# Next.js
+/.next/
+/out/
+
+# production
+/build
+
+# local environment files
+.env*
+!.env.example
+
+# local Supabase link metadata
+/supabase/.temp/
+
+# logs
+npm-debug.log*
+yarn-debug.log*
+pnpm-debug.log*
+
+# editor and system
+.DS_Store
+*.pem
+
+# TypeScript
+*.tsbuildinfo
+next-env.d.ts
+
+# local AI agent skills & tooling
+/.agents/
+/.claude/
+/.taste-skill/
+skills-lock.json
