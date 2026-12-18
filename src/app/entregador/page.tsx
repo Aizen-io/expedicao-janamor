@@ -67,6 +67,7 @@ function DeliveryPortalContent() {
   const [uploading, setUploading] = useState(false);
   const [removingId, setRemovingId] = useState<string | null>(null);
   const [uploadNotice, setUploadNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const [doneNotice, setDoneNotice] = useState<string | null>(null);
 
   async function getToken() {
     const { data } = await supabase!.auth.getSession();
@@ -77,6 +78,7 @@ function DeliveryPortalContent() {
     event.preventDefault();
     setLookupError("");
     setUploadNotice(null);
+    setDoneNotice(null);
     setOrder(null);
     setProofs([]);
 
@@ -344,6 +346,7 @@ function DeliveryPortalContent() {
                 onChange={(event) => {
                   setReference(event.target.value.replace(/\D/g, ""));
                   if (lookupError) setLookupError("");
+                  if (doneNotice) setDoneNotice(null);
                 }}
                 placeholder="000000000000000"
                 autoFocus
@@ -354,6 +357,13 @@ function DeliveryPortalContent() {
               {reference.length}/15 · {t("referenceHint")}
             </small>
           </label>
+
+          {doneNotice && (
+            <div className="form-message success" role="status">
+              <CheckCircle2 size={17} />
+              <span>{doneNotice}</span>
+            </div>
+          )}
 
           {lookupError && (
             <div className="form-message error" role="alert">
@@ -502,18 +512,42 @@ function DeliveryPortalContent() {
                 </div>
               )}
 
-              <button
-                className="secondary-button"
-                type="button"
-                onClick={() => {
-                  setOrder(null);
-                  setProofs([]);
-                  setReference("");
-                  setUploadNotice(null);
-                }}
-              >
-                {language === "pt" ? "Buscar outro pedido" : "Search another order"}
-              </button>
+              {proofs.length > 0 ? (
+                <button
+                  className="primary-button delivery-search-btn"
+                  type="button"
+                  disabled={uploading || removingId !== null}
+                  onClick={() => {
+                    const savedRef = order.reference_number;
+                    const count = proofs.length;
+                    setOrder(null);
+                    setProofs([]);
+                    setReference("");
+                    setUploadNotice(null);
+                    setDoneNotice(
+                      language === "pt"
+                        ? `OK! ${count} ${count === 1 ? "foto salva" : "fotos salvas"} para o pedido ${savedRef}. Pronto para o próximo.`
+                        : `OK! ${count} ${count === 1 ? "photo saved" : "photos saved"} for order ${savedRef}. Ready for the next one.`,
+                    );
+                  }}
+                >
+                  <CheckCircle2 size={18} />
+                  <span>{language === "pt" ? "OK · Concluir envio" : "OK · Done"}</span>
+                </button>
+              ) : (
+                <button
+                  className="secondary-button"
+                  type="button"
+                  onClick={() => {
+                    setOrder(null);
+                    setProofs([]);
+                    setReference("");
+                    setUploadNotice(null);
+                  }}
+                >
+                  {language === "pt" ? "Buscar outro pedido" : "Search another order"}
+                </button>
+              )}
             </div>
           </section>
         )}
