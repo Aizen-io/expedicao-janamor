@@ -5,7 +5,7 @@ export default function manifest(): MetadataRoute.Manifest {
     name: "Expedição",
     short_name: "Expedição",
     description: "Central de solicitações, separação e entrega em tempo real da Janamor.",
-    start_url: "/login",
+    start_url: "/",
     scope: "/",
     display: "standalone",
     orientation: "portrait-primary",

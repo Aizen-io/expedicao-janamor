@@ -30,7 +30,7 @@ function writeLockedUntil(timestamp: number) {
 
 export default function LoginPage() {
   const router = useRouter();
-  const { user, profile } = useAuth();
+  const { user, profile, loading } = useAuth();
   const { language, t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -174,6 +174,53 @@ export default function LoginPage() {
         : `Too many login attempts. Please wait ${secondsLeft}s before trying again.`
       : "";
   const displayedError = rateLimitMessage || error;
+
+  // Show a clean app skeleton while checking saved session cookies or redirecting,
+  // so logged-in users never see a flash of the login form.
+  if (loading || user) {
+    return (
+      <main className="skeleton-shell" aria-busy="true" aria-label={t("loading")}>
+        <aside className="skeleton-sidebar">
+          <div className="skeleton-brand-row">
+            <span className="brand-mark"><PackageCheck size={20} /></span>
+            <div className="skeleton-line" style={{ width: 110, height: 16 }} />
+          </div>
+          <div className="skeleton-nav-list">
+            <div className="skeleton-line" style={{ width: "100%", height: 38 }} />
+            <div className="skeleton-line" style={{ width: "100%", height: 38 }} />
+            <div className="skeleton-line" style={{ width: "100%", height: 38 }} />
+            <div className="skeleton-line" style={{ width: "100%", height: 38 }} />
+          </div>
+        </aside>
+        <section className="skeleton-main">
+          <div className="skeleton-header-block">
+            <div className="skeleton-line" style={{ width: 110, height: 12 }} />
+            <div className="skeleton-line" style={{ width: 240, height: 28, marginTop: 10 }} />
+            <div className="skeleton-line" style={{ width: 300, height: 14, marginTop: 8 }} />
+          </div>
+          <div className="stats-grid">
+            {[0, 1, 2, 3].map((i) => (
+              <div className="stat-card skeleton-card" key={i}>
+                <div className="skeleton-line" style={{ width: "55%", height: 13 }} />
+                <div className="skeleton-line" style={{ width: "35%", height: 30, marginTop: 10 }} />
+                <div className="skeleton-line" style={{ width: "75%", height: 12, marginTop: 8 }} />
+              </div>
+            ))}
+          </div>
+          <div className="panel skeleton-table-panel">
+            {[0, 1, 2, 3].map((i) => (
+              <div className="skeleton-table-row" key={i}>
+                <div className="skeleton-line" style={{ width: "22%", height: 16 }} />
+                <div className="skeleton-line" style={{ width: "28%", height: 16 }} />
+                <div className="skeleton-line" style={{ width: "18%", height: 16 }} />
+                <div className="skeleton-line" style={{ width: "16%", height: 24 }} />
+              </div>
+            ))}
+          </div>
+        </section>
+      </main>
+    );
+  }
 
   return (
     <main className="login-page">
