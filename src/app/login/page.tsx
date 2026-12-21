@@ -141,10 +141,23 @@ export default function LoginPage() {
       writeLockedUntil(0);
       setLockedUntil(0);
 
-      await supabase.auth.setSession({
+      // Refresh session start timestamp before establishing the new session so
+      // an expired timestamp from a previous day never triggers an instant sign-out.
+      try {
+        window.localStorage.setItem("expedicao-session-started-at", String(Date.now()));
+      } catch {
+        // Ignore storage errors in private browsing modes.
+      }
+
+      const { error: sessionError } = await supabase.auth.setSession({
         access_token: result.session.access_token,
         refresh_token: result.session.refresh_token,
       });
+
+      if (sessionError) {
+        setError(t("loginNetworkError"));
+        return;
+      }
 
       router.replace(homeRouteForRole(result.role));
     } catch {

@@ -2,6 +2,7 @@
 
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import {
   Archive,
   CalendarCheck2,
@@ -10,15 +11,18 @@ import {
   LayoutDashboard,
   LogOut,
   Megaphone,
-  MonitorCog,
+  Menu,
   MonitorUp,
   PackageCheck,
+  Settings,
   Truck,
   Users,
+  X,
   type LucideIcon,
 } from "lucide-react";
 import { homeRouteForRole, roleDisplayName } from "@/lib/roles";
 import { supabase } from "@/lib/supabase/client";
+import type { Language, UserRole } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 import { InstallAppButton } from "@/components/install-app-button";
@@ -29,7 +33,7 @@ interface NavItem {
   label: string;
   mobileLabel?: string;
   icon: LucideIcon;
-  exact?: boolean;
+  matchPrefix?: boolean;
 }
 
 interface NavGroup {
@@ -38,262 +42,247 @@ interface NavGroup {
   items: NavItem[];
 }
 
+function getSidebarGroups(role: UserRole | undefined, language: Language): NavGroup[] {
+  const pt = language === "pt";
+
+  if (role === "admin") {
+    return [
+      {
+        id: "admin",
+        title: pt ? "Administração" : "Administration",
+        items: [
+          { href: "/administracao", label: pt ? "Solicitações" : "Requests", icon: ClipboardList },
+          { href: "/administracao/historico", label: pt ? "Concluídos" : "Completed", icon: CalendarCheck2 },
+          { href: "/administracao/arquivo", label: pt ? "Arquivo" : "Archive", icon: Archive },
+          { href: "/administracao/equipe", label: pt ? "Equipe" : "Team", icon: Users },
+          { href: "/administracao/alertas", label: pt ? "Alertas" : "Alerts", icon: Megaphone },
+          { href: "/administracao/painel", label: pt ? "Configurações" : "Settings", icon: Settings },
+        ],
+      },
+      {
+        id: "operations",
+        title: pt ? "Operação" : "Operations",
+        items: [
+          { href: "/funcionario", label: pt ? "Funcionário" : "Employee", icon: ClipboardPlus },
+          { href: "/entregador", label: pt ? "Entregador" : "Delivery", icon: Truck },
+          { href: "/painel", label: pt ? "Painel da loja" : "Store screen", icon: MonitorUp },
+        ],
+      },
+    ];
+  }
+
+  if (role === "delivery") {
+    return [
+      {
+        id: "delivery",
+        title: pt ? "Operação" : "Operations",
+        items: [{ href: "/entregador", label: pt ? "Entregador" : "Delivery", icon: Truck }],
+      },
+    ];
+  }
+
+  return [
+    {
+      id: "employee",
+      title: pt ? "Operação" : "Operations",
+      items: [
+        { href: "/funcionario", label: pt ? "Solicitações" : "Requests", icon: ClipboardPlus },
+        { href: "/painel", label: pt ? "Painel da loja" : "Store screen", icon: MonitorUp },
+      ],
+    },
+  ];
+}
+
+function getMobileTabs(role: UserRole | undefined, language: Language): NavItem[] {
+  const pt = language === "pt";
+
+  if (role === "admin") {
+    return [
+      { href: "/administracao", label: pt ? "Administração" : "Administration", mobileLabel: "Admin", icon: LayoutDashboard, matchPrefix: true },
+      { href: "/funcionario", label: pt ? "Funcionário" : "Employee", mobileLabel: pt ? "Pedidos" : "Orders", icon: ClipboardPlus },
+      { href: "/entregador", label: pt ? "Entregador" : "Delivery", mobileLabel: pt ? "Entregas" : "Delivery", icon: Truck },
+      { href: "/painel", label: pt ? "Painel da loja" : "Store screen", mobileLabel: pt ? "Painel" : "Screen", icon: MonitorUp },
+    ];
+  }
+
+  if (role === "delivery") {
+    return [{ href: "/entregador", label: pt ? "Entregador" : "Delivery", icon: Truck }];
+  }
+
+  return [
+    { href: "/funcionario", label: pt ? "Funcionário" : "Employee", mobileLabel: pt ? "Pedidos" : "Orders", icon: ClipboardPlus },
+    { href: "/painel", label: pt ? "Painel da loja" : "Store screen", mobileLabel: pt ? "Painel" : "Screen", icon: MonitorUp },
+  ];
+}
+
+function isNavItemActive(pathname: string, item: NavItem): boolean {
+  if (item.matchPrefix) {
+    return pathname === item.href || pathname.startsWith(`${item.href}/`);
+  }
+  return pathname === item.href;
+}
+
 export function AppShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const router = useRouter();
   const { profile } = useAuth();
   const { language, t } = useLanguage();
+  const [drawerOpen, setDrawerOpen] = useState(false);
 
   const role = profile?.role;
-  const isAdmin = role === "admin";
-  const isDelivery = role === "delivery";
   const homeHref = homeRouteForRole(role);
   const roleLabel = roleDisplayName(role, language);
+  const sidebarGroups = getSidebarGroups(role, language);
+  const mobileTabs = getMobileTabs(role, language);
+  const showMobileNav = mobileTabs.length > 1;
+  const liveLabel = language === "pt" ? "Tempo real" : "Live";
 
-  const sidebarGroups: NavGroup[] = isAdmin
-    ? [
-        {
-          id: "admin",
-          title: t("administration"),
-          items: [
-            {
-              href: "/administracao",
-              label: language === "pt" ? "Solicitações" : "Requests",
-              icon: ClipboardList,
-              exact: true,
-            },
-            {
-              href: "/administracao/historico",
-              label: language === "pt" ? "Concluídos" : "Completed",
-              icon: CalendarCheck2,
-              exact: true,
-            },
-            {
-              href: "/administracao/arquivo",
-              label: language === "pt" ? "Arquivo" : "Archive",
-              icon: Archive,
-              exact: true,
-            },
-            {
-              href: "/administracao/equipe",
-              label: language === "pt" ? "Equipe" : "Team",
-              icon: Users,
-              exact: true,
-            },
-            {
-              href: "/administracao/alertas",
-              label: language === "pt" ? "Alertas" : "Alerts",
-              icon: Megaphone,
-              exact: true,
-            },
-            {
-              href: "/administracao/painel",
-              label: language === "pt" ? "Config. do painel" : "Screen settings",
-              icon: MonitorCog,
-              exact: true,
-            },
-          ],
-        },
-        {
-          id: "operations",
-          title: language === "pt" ? "Operação" : "Operations",
-          items: [
-            { href: "/funcionario", label: t("employee"), icon: ClipboardPlus, exact: true },
-            {
-              href: "/entregador",
-              label: language === "pt" ? "Entregador" : "Delivery",
-              icon: Truck,
-              exact: true,
-            },
-            { href: "/painel", label: t("screen"), icon: MonitorUp, exact: true },
-          ],
-        },
-      ]
-    : isDelivery
-      ? [
-          {
-            id: "delivery",
-            title: language === "pt" ? "Operação" : "Operations",
-            items: [
-              {
-                href: "/entregador",
-                label: language === "pt" ? "Entregador" : "Delivery",
-                icon: Truck,
-                exact: true,
-              },
-            ],
-          },
-        ]
-      : [
-          {
-            id: "employee",
-            title: language === "pt" ? "Operação" : "Operations",
-            items: [
-              { href: "/funcionario", label: t("employee"), icon: ClipboardPlus, exact: true },
-              { href: "/painel", label: t("screen"), icon: MonitorUp, exact: true },
-            ],
-          },
-        ];
-
-  const mobileLinks: NavItem[] = isAdmin
-    ? [
-        {
-          href: "/administracao",
-          label: t("administration"),
-          mobileLabel: "Admin",
-          icon: LayoutDashboard,
-          exact: false,
-        },
-        {
-          href: "/funcionario",
-          label: t("employee"),
-          mobileLabel: language === "pt" ? "Pedidos" : "Orders",
-          icon: ClipboardPlus,
-          exact: true,
-        },
-        {
-          href: "/entregador",
-          label: language === "pt" ? "Entregador" : "Delivery",
-          mobileLabel: language === "pt" ? "Entregas" : "Delivery",
-          icon: Truck,
-          exact: true,
-        },
-        {
-          href: "/painel",
-          label: t("screen"),
-          mobileLabel: language === "pt" ? "Painel" : "Screen",
-          icon: MonitorUp,
-          exact: true,
-        },
-      ]
-    : isDelivery
-      ? [
-          {
-            href: "/entregador",
-            label: language === "pt" ? "Entregador" : "Delivery",
-            icon: Truck,
-            exact: true,
-          },
-        ]
-      : [
-          {
-            href: "/funcionario",
-            label: t("employee"),
-            mobileLabel: language === "pt" ? "Pedidos" : "Orders",
-            icon: ClipboardPlus,
-            exact: true,
-          },
-          {
-            href: "/painel",
-            label: t("screen"),
-            mobileLabel: language === "pt" ? "Painel" : "Screen",
-            icon: MonitorUp,
-            exact: true,
-          },
-        ];
-
-  const showMobileNav = mobileLinks.length > 1;
-
-  function isLinkActive(item: NavItem) {
-    if (item.exact === false) {
-      return pathname === item.href || pathname.startsWith(`${item.href}/`);
-    }
-    return pathname === item.href;
-  }
+  useEffect(() => {
+    if (!drawerOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setDrawerOpen(false);
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [drawerOpen]);
 
   async function signOut() {
+    setDrawerOpen(false);
     await supabase?.auth.signOut();
     router.replace("/login");
   }
 
-  const brandAriaLabel = isAdmin
-    ? language === "pt"
-      ? "Expedição Janamor — Ir para Administração"
-      : "Expedição Janamor — Go to Administration"
-    : `Expedição Janamor — ${roleLabel}`;
+  const sidebarContent = (
+    <>
+      <div className="sidebar-top">
+        <Link className="brand sidebar-brand" href={homeHref} onClick={() => setDrawerOpen(false)}>
+          <span className="brand-mark"><PackageCheck size={22} /></span>
+          <span><strong>Expedição</strong><small>{t("brandSubtitle")}</small></span>
+        </Link>
+        <div className="sidebar-live-badge" aria-live="polite">
+          <span className="live-dot" />
+          <span>{liveLabel}</span>
+        </div>
+      </div>
+
+      <nav className="sidebar-nav" aria-label={language === "pt" ? "Navegação principal" : "Main navigation"}>
+        {sidebarGroups.map((group) => (
+          <div className="nav-group" key={group.id}>
+            <span className="nav-group-label">{group.title}</span>
+            <div className="nav-group-items">
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const active = isNavItemActive(pathname, item);
+                return (
+                  <Link
+                    key={item.href}
+                    href={item.href}
+                    className={active ? "nav-link active" : "nav-link"}
+                    aria-current={active ? "page" : undefined}
+                    onClick={() => setDrawerOpen(false)}
+                  >
+                    <Icon size={18} />
+                    <span>{item.label}</span>
+                  </Link>
+                );
+              })}
+            </div>
+          </div>
+        ))}
+      </nav>
+
+      <div className="sidebar-footer">
+        <InstallAppButton />
+        <LanguageToggle />
+        <div className="user-card">
+          <span className="avatar">{profile?.full_name?.slice(0, 2).toUpperCase() || "--"}</span>
+          <span className="user-copy">
+            <strong>{profile?.full_name || t("employee")}</strong>
+            <small>{roleLabel}</small>
+          </span>
+          <button className="icon-button" type="button" onClick={signOut} title={t("signOut")} aria-label={t("signOut")}>
+            <LogOut size={18} />
+          </button>
+        </div>
+      </div>
+    </>
+  );
 
   return (
     <div className={`app-layout${showMobileNav ? " has-mobile-nav" : ""}`}>
       <a className="skip-link" href="#main-content">
         {language === "pt" ? "Pular para o conteúdo principal" : "Skip to main content"}
       </a>
-      <aside className="sidebar">
-        <Link className="brand sidebar-brand" href={homeHref} aria-label={brandAriaLabel}>
-          <span className="brand-mark"><PackageCheck size={23} /></span>
-          <span><strong>Expedição</strong><small>{t("brandSubtitle")}</small></span>
-        </Link>
 
-        <nav className="sidebar-nav" aria-label={language === "pt" ? "Navegação principal" : "Main navigation"}>
-          {sidebarGroups.map((group) => (
-            <div className="nav-group" key={group.id}>
-              <span className="nav-group-label">{group.title}</span>
-              <div className="nav-group-items">
-                {group.items.map((link) => {
-                  const Icon = link.icon;
-                  const active = isLinkActive(link);
-                  return (
-                    <Link
-                      className={active ? "nav-link active" : "nav-link"}
-                      href={link.href}
-                      aria-current={active ? "page" : undefined}
-                      key={link.href}
-                    >
-                      <Icon size={18} />
-                      <span>{link.label}</span>
-                    </Link>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
+      <aside className="sidebar">{sidebarContent}</aside>
 
-        <div className="sidebar-footer">
-          <InstallAppButton />
-          <LanguageToggle />
-          <div className="user-card">
-            <span className="avatar">{profile?.full_name?.slice(0, 2).toUpperCase() || "--"}</span>
-            <span className="user-copy">
-              <strong>{profile?.full_name || t("employee")}</strong>
-              <small>{roleLabel}</small>
-            </span>
-            <button className="icon-button" type="button" onClick={signOut} title={t("signOut")} aria-label={t("signOut")}>
-              <LogOut size={18} />
-            </button>
-          </div>
+      <header className="mobile-header">
+        <div className="mobile-header-left">
+          <button
+            className="icon-button mobile-menu-btn"
+            type="button"
+            onClick={() => setDrawerOpen(true)}
+            aria-label={t("menu")}
+            aria-expanded={drawerOpen}
+          >
+            <Menu size={20} />
+          </button>
+          <Link className="brand" href={homeHref}>
+            <span className="brand-mark"><PackageCheck size={19} /></span>
+            <span><strong>Expedição</strong><small>{t("brandSubtitle")}</small></span>
+          </Link>
         </div>
-      </aside>
 
-      <div className="mobile-header">
-        <Link className="brand" href={homeHref} aria-label={brandAriaLabel}>
-          <span className="brand-mark"><PackageCheck size={20} /></span>
-          <span><strong>Expedição</strong><small>{t("brandSubtitle")}</small></span>
-        </Link>
         <div className="mobile-actions">
-          <InstallAppButton compact />
+          <span className="mobile-live-pill" aria-live="polite">
+            <span className="live-dot" />
+            <span>{liveLabel}</span>
+          </span>
           <LanguageToggle compact />
           <button className="icon-button" type="button" onClick={signOut} title={t("signOut")} aria-label={t("signOut")}>
             <LogOut size={18} />
           </button>
         </div>
-      </div>
+      </header>
+
+      {drawerOpen && (
+        <div
+          className="mobile-drawer-backdrop"
+          role="presentation"
+          onClick={(event) => {
+            if (event.target === event.currentTarget) setDrawerOpen(false);
+          }}
+        >
+          <aside className="mobile-drawer" role="dialog" aria-modal="true" aria-label={t("menu")}>
+            <button
+              className="icon-button mobile-drawer-close"
+              type="button"
+              onClick={() => setDrawerOpen(false)}
+              aria-label={t("cancel")}
+            >
+              <X size={18} />
+            </button>
+            {sidebarContent}
+          </aside>
+        </div>
+      )}
 
       <main id="main-content" className="main-content">{children}</main>
 
       {showMobileNav && (
         <nav className="mobile-nav" aria-label={language === "pt" ? "Navegação inferior" : "Bottom navigation"}>
-          {mobileLinks.map((link) => {
-            const Icon = link.icon;
-            const active = isLinkActive(link);
+          {mobileTabs.map((item) => {
+            const Icon = item.icon;
+            const active = isNavItemActive(pathname, item);
             return (
               <Link
+                key={item.href}
+                href={item.href}
                 className={active ? "active" : ""}
-                href={link.href}
                 aria-current={active ? "page" : undefined}
-                key={link.href}
               >
                 <Icon size={20} />
-                <span>{link.mobileLabel ?? link.label}</span>
+                <span>{item.mobileLabel ?? item.label}</span>
               </Link>
             );
           })}

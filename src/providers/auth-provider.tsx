@@ -19,19 +19,31 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 
 function readSessionStart(): number | null {
   if (typeof window === "undefined") return null;
-  const raw = window.localStorage.getItem(SESSION_STARTED_KEY);
-  const parsed = raw ? Number(raw) : NaN;
-  return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  try {
+    const raw = window.localStorage.getItem(SESSION_STARTED_KEY);
+    const parsed = raw ? Number(raw) : NaN;
+    return Number.isFinite(parsed) && parsed > 0 ? parsed : null;
+  } catch {
+    return null;
+  }
 }
 
 function writeSessionStart(timestamp = Date.now()) {
   if (typeof window === "undefined") return;
-  window.localStorage.setItem(SESSION_STARTED_KEY, String(timestamp));
+  try {
+    window.localStorage.setItem(SESSION_STARTED_KEY, String(timestamp));
+  } catch {
+    // Ignore storage errors in private browsing modes.
+  }
 }
 
 function clearSessionStart() {
   if (typeof window === "undefined") return;
-  window.localStorage.removeItem(SESSION_STARTED_KEY);
+  try {
+    window.localStorage.removeItem(SESSION_STARTED_KEY);
+  } catch {
+    // Ignore storage errors in private browsing modes.
+  }
 }
 
 function isSessionExpired(): boolean {
@@ -61,6 +73,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
 
     let active = true;
+    let hasSignedIn = false;
 
     const loadProfileWithExpiryCheck = async (currentUser: User | null, isFreshSignIn: boolean) => {
       if (!currentUser) {
@@ -77,6 +90,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
       // Dedicated Store TV accounts (role === 'screen') stay signed in 24/7.
       if (loadedProfile?.role === "screen") {
+        clearSessionStart();
         setUser(currentUser);
         setProfile(loadedProfile);
         setLoading(false);
@@ -101,16 +115,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setLoading(false);
     };
 
-    supabase.auth.getUser().then(async ({ data, error }) => {
-      if (!active) return;
+    supabase.auth.getUser().then(({ data, error }) => {
+      if (!active || hasSignedIn) return;
       if (error || !data.user) {
         clearSessionStart();
-        await supabase?.auth.signOut();
-        if (active) {
-          setUser(null);
-          setProfile(null);
-          setLoading(false);
-        }
+        setUser(null);
+        setProfile(null);
+        setLoading(false);
         return;
       }
       void loadProfileWithExpiryCheck(data.user, false);
@@ -119,11 +130,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     const { data: listener } = supabase.auth.onAuthStateChange((event, session) => {
       if (!active) return;
       if (event === "SIGNED_OUT") {
+        hasSignedIn = false;
         clearSessionStart();
         setUser(null);
         setProfile(null);
         setLoading(false);
         return;
+      }
+      if (event === "SIGNED_IN" && session?.user) {
+        hasSignedIn = true;
+        // Set user and fresh session timestamp immediately so AuthGate never
+        // bounces slow mobile devices back to /login while the profile loads.
+        writeSessionStart();
+        setUser(session.user);
+        setLoading(true);
       }
       void loadProfileWithExpiryCheck(session?.user ?? null, event === "SIGNED_IN");
     });

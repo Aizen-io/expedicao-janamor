@@ -2,7 +2,7 @@
 
 import dynamic from "next/dynamic";
 import Link from "next/link";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   AlarmClock,
   AlertCircle,
@@ -11,7 +11,6 @@ import {
   CheckCircle2,
   ClipboardList,
   Edit3,
-  ExternalLink,
   Image as ImageIcon,
   PackageCheck,
   PackageOpen,
@@ -47,8 +46,18 @@ import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
 type StatusFilter = "all" | "active" | ShippingRequest["status"];
+type DateScope = "today" | "all";
 
 const priorityOrder = { overdue: 0, soon: 1, normal: 2, ready: 3, completed: 4 };
+const MAIN_STATUS_TABS: StatusFilter[] = [
+  "all",
+  "active",
+  "solicitado",
+  "confirmado",
+  "em_separacao",
+  "pronto",
+  "entregue",
+];
 
 export default function AdministrationPage() {
   return (
@@ -63,6 +72,9 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
   const { language, t } = useLanguage();
   const now = useNow();
   const { requests, loading, refresh, updateLocalStatus } = useRequests();
+  const isArchiveView = initialFilter === "cancelado";
+
+  const [dateScope, setDateScope] = useState<DateScope>(isArchiveView ? "all" : "today");
   const [search, setSearch] = useState("");
   const [filter, setFilter] = useState<StatusFilter>(initialFilter);
   const [urgentOnly, setUrgentOnly] = useState(false);
@@ -75,6 +87,7 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
   const [requireProofForShipping, setRequireProofForShipping] = useState(false);
   const [actionId, setActionId] = useState<string | null>(null);
   const [notice, setNotice] = useState<{ kind: "success" | "error"; text: string } | null>(null);
+  const searchInputRef = useRef<HTMLInputElement | null>(null);
 
   useEffect(() => {
     let active = true;
@@ -89,10 +102,30 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
     };
   }, []);
 
+  // Auto-dismiss floating toast after 3.5s
+  useEffect(() => {
+    if (!notice) return;
+    const timer = window.setTimeout(() => setNotice(null), 3500);
+    return () => window.clearTimeout(timer);
+  }, [notice]);
+
+  // Press "/" to jump straight to search on desktop
+  useEffect(() => {
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key !== "/" || event.metaKey || event.ctrlKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target && ["INPUT", "TEXTAREA", "SELECT"].includes(target.tagName)) return;
+      event.preventDefault();
+      searchInputRef.current?.focus();
+    }
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, []);
+
   const todayKey = useMemo(() => (now ? toSaoPauloDateKey(now) : ""), [now]);
 
   const { dayRequests, previousDaysCompletedCount } = useMemo(() => {
-    if (initialFilter === "cancelado" || !todayKey) {
+    if (isArchiveView || !todayKey) {
       return { dayRequests: requests, previousDaysCompletedCount: 0 };
     }
     const kept: ShippingRequest[] = [];
@@ -108,11 +141,34 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
       kept.push(item);
     }
     return { dayRequests: kept, previousDaysCompletedCount: olderCompleted };
-  }, [initialFilter, requests, todayKey]);
+  }, [isArchiveView, requests, todayKey]);
+
+  const nonCancelledRequests = useMemo(
+    () => (isArchiveView ? dayRequests : dayRequests.filter((item) => item.status !== "cancelado")),
+    [dayRequests, isArchiveView],
+  );
+
+  const todayCount = useMemo(() => {
+    if (!todayKey) return nonCancelledRequests.length;
+    return nonCancelledRequests.filter(
+      (item) =>
+        toSaoPauloDateKey(item.requested_at) === todayKey ||
+        toSaoPauloDateKey(item.delivery_at) === todayKey,
+    ).length;
+  }, [nonCancelledRequests, todayKey]);
+
+  const scopedRequests = useMemo(() => {
+    if (isArchiveView || dateScope === "all" || !todayKey) return nonCancelledRequests;
+    return nonCancelledRequests.filter(
+      (item) =>
+        toSaoPauloDateKey(item.requested_at) === todayKey ||
+        toSaoPauloDateKey(item.delivery_at) === todayKey,
+    );
+  }, [dateScope, isArchiveView, nonCancelledRequests, todayKey]);
 
   const filterCounts = useMemo(() => {
     const counts: Record<StatusFilter, number> = {
-      all: dayRequests.length,
+      all: scopedRequests.length,
       active: 0,
       solicitado: 0,
       confirmado: 0,
@@ -121,18 +177,18 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
       entregue: 0,
       cancelado: 0,
     };
-    for (const item of dayRequests) {
+    for (const item of scopedRequests) {
       counts[item.status] += 1;
       if (["solicitado", "confirmado", "em_separacao", "pronto"].includes(item.status)) {
         counts.active += 1;
       }
     }
     return counts;
-  }, [dayRequests]);
+  }, [scopedRequests]);
 
   const filtered = useMemo(() => {
     const term = search.trim().toLocaleLowerCase();
-    return dayRequests
+    return scopedRequests
       .filter((request) => {
         const matchesTerm = !term || [request.reference_number, request.customer_name, request.requester_name]
           .some((value) => value.toLocaleLowerCase().includes(term));
@@ -152,7 +208,7 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
         }
         return new Date(a.delivery_at).getTime() - new Date(b.delivery_at).getTime();
       });
-  }, [dayRequests, filter, now, search, urgentOnly]);
+  }, [filter, now, scopedRequests, search, urgentOnly]);
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
   const currentPage = Math.min(page, totalPages);
@@ -268,25 +324,15 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
     <AdministrationPageFrame
       view={initialFilter === "cancelado" ? "archive" : "requests"}
       actions={
-        <>
-          <span className="live-status-pill" aria-live="polite">
-            <span className="live-dot" />
-            <span>{language === "pt" ? "Tempo real" : "Live sync"}</span>
-          </span>
-          <button
-            className="secondary-button compact-action"
-            type="button"
-            onClick={() => void handleRefresh()}
-            disabled={refreshing}
-          >
-            <RefreshCw size={15} className={refreshing ? "spin" : undefined} />
-            <span>{language === "pt" ? "Atualizar" : "Refresh"}</span>
-          </button>
-          <Link className="secondary-button compact-action" href="/painel" target="_blank" rel="noreferrer">
-            <ExternalLink size={15} />
-            <span>{t("screen")}</span>
-          </Link>
-        </>
+        <button
+          className="secondary-button compact-action"
+          type="button"
+          onClick={() => void handleRefresh()}
+          disabled={refreshing}
+        >
+          <RefreshCw size={15} className={refreshing ? "spin" : undefined} />
+          <span>{language === "pt" ? "Atualizar" : "Refresh"}</span>
+        </button>
       }
     >
       <section className="stats-grid">
@@ -301,7 +347,7 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
           }
           tone="blue"
           active={filter === "active" && !urgentOnly}
-          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "active" ? "all" : "active"); }}
+          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "active" ? initialFilter : "active"); }}
         />
         <StatCard
           icon={AlarmClock}
@@ -335,7 +381,7 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
           }
           tone="purple"
           active={filter === "confirmado" && !urgentOnly}
-          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "confirmado" ? "all" : "confirmado"); }}
+          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "confirmado" ? initialFilter : "confirmado"); }}
         />
         <StatCard
           icon={CheckCircle2}
@@ -344,20 +390,50 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
           meta={language === "pt" ? "Entregas finalizadas hoje" : "Deliveries completed today"}
           tone="green"
           active={filter === "entregue" && !urgentOnly}
-          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "entregue" ? "all" : "entregue"); }}
+          onClick={() => { setUrgentOnly(false); setFilter((curr) => curr === "entregue" ? initialFilter : "entregue"); }}
         />
       </section>
 
       <section className="panel admin-table-panel">
         <div className="table-toolbar">
           <div>
-            <h2>{t("allRequests")}</h2>
+            <h2>
+              {isArchiveView
+                ? language === "pt"
+                  ? "Solicitações arquivadas"
+                  : "Archived requests"
+                : dateScope === "today"
+                  ? language === "pt"
+                    ? "Solicitações de hoje"
+                    : "Today's requests"
+                  : t("allRequests")}
+            </h2>
             <p>
               {filtered.length} {language === "pt" ? "solicitações exibidas" : "requests shown"}
               {urgentOnly && (language === "pt" ? " · apenas urgentes" : " · urgent only")}
             </p>
           </div>
           <div className="toolbar-controls">
+            {!isArchiveView && (
+              <div className="scope-toggle" role="group" aria-label={language === "pt" ? "Período" : "Period"}>
+                <button
+                  type="button"
+                  className={dateScope === "today" ? "active" : ""}
+                  onClick={() => setDateScope("today")}
+                >
+                  <span>{language === "pt" ? "Hoje" : "Today"}</span>
+                  <span className="scope-toggle-count">{todayCount}</span>
+                </button>
+                <button
+                  type="button"
+                  className={dateScope === "all" ? "active" : ""}
+                  onClick={() => setDateScope("all")}
+                >
+                  <span>{t("all")}</span>
+                  <span className="scope-toggle-count">{nonCancelledRequests.length}</span>
+                </button>
+              </div>
+            )}
             <button
               className={urgentOnly ? "urgent-toggle active" : "urgent-toggle"}
               type="button"
@@ -369,7 +445,18 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
             </button>
             <label className="search-box">
               <Search size={17} />
-              <input value={search} onChange={(event) => setSearch(event.target.value)} placeholder={t("search")} />
+              <input
+                ref={searchInputRef}
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                onKeyDown={(event) => {
+                  if (event.key === "Escape") {
+                    setSearch("");
+                    event.currentTarget.blur();
+                  }
+                }}
+                placeholder={t("search")}
+              />
               {search && (
                 <button
                   type="button"
@@ -383,19 +470,34 @@ export function AdministrationContent({ initialFilter = "all" }: { initialFilter
             </label>
           </div>
         </div>
-        <div className="filter-tabs">
-          {(["all", "active", "solicitado", "confirmado", "em_separacao", "pronto", "entregue", "cancelado"] as StatusFilter[]).map((item) => (
-            <button className={filter === item ? "active" : ""} onClick={() => setFilter(item)} type="button" key={item}>
-              <span>{item === "all" ? t("all") : item === "active" ? t("active") : item === "cancelado" ? (language === "pt" ? "Arquivo" : "Archive") : labelFor(language, item)}</span>
-              <span className="filter-count">{filterCounts[item]}</span>
-            </button>
-          ))}
-        </div>
+        {!isArchiveView && (
+          <div className="filter-tabs">
+            {MAIN_STATUS_TABS.map((item) => (
+              <button className={filter === item ? "active" : ""} onClick={() => setFilter(item)} type="button" key={item}>
+                <span>
+                  {item === "all" ? t("all") : item === "active" ? t("active") : labelFor(language, item)}
+                </span>
+                <span className="filter-count">{filterCounts[item]}</span>
+              </button>
+            ))}
+          </div>
+        )}
 
         {notice && (
-          <div className={`admin-notice ${notice.kind}`} role={notice.kind === "error" ? "alert" : "status"}>
-            {notice.kind === "success" ? <CheckCircle2 size={17} /> : <AlertCircle size={17} />}
+          <div
+            className={`floating-toast ${notice.kind}`}
+            role={notice.kind === "error" ? "alert" : "status"}
+          >
+            {notice.kind === "success" ? <CheckCircle2 size={18} /> : <AlertCircle size={18} />}
             <span>{notice.text}</span>
+            <button
+              type="button"
+              className="floating-toast-close"
+              onClick={() => setNotice(null)}
+              aria-label={t("cancel")}
+            >
+              <X size={15} />
+            </button>
           </div>
         )}
 
