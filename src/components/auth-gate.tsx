@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useEffect } from "react";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, LoaderCircle, PackageCheck, ShieldAlert } from "lucide-react";
+import { backToHomeLabel, homeRouteForRole } from "@/lib/roles";
 import type { UserRole } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
@@ -18,7 +19,7 @@ export function AuthGate({
   allowedRoles?: UserRole[];
 }) {
   const { user, profile, loading } = useAuth();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const router = useRouter();
 
   useEffect(() => {
@@ -75,12 +76,7 @@ export function AuthGate({
 
   const requiredRoles = allowedRoles ?? (adminOnly ? (["admin"] as UserRole[]) : null);
   if (requiredRoles && (!profile || !requiredRoles.includes(profile.role))) {
-    const fallbackHref =
-      profile?.role === "screen"
-        ? "/painel"
-        : profile?.role === "delivery"
-          ? "/entregador"
-          : "/funcionario";
+    const fallbackHref = homeRouteForRole(profile?.role);
     return (
       <main className="centered-state">
         <div className="state-card">
@@ -88,7 +84,7 @@ export function AuthGate({
           <h2>{t("noAccess")}</h2>
           <Link className="primary-button" href={fallbackHref}>
             <ArrowLeft size={16} />
-            {profile?.role === "screen" ? t("screen") : t("backToEmployee")}
+            {backToHomeLabel(profile?.role, language)}
           </Link>
         </div>
       </main>

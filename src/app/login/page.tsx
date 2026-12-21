@@ -5,16 +5,10 @@ import { useRouter } from "next/navigation";
 import { ArrowRight, Eye, EyeOff, PackageCheck } from "lucide-react";
 import { InstallAppButton } from "@/components/install-app-button";
 import { LanguageToggle } from "@/components/language-toggle";
+import { homeRouteForRole } from "@/lib/roles";
 import { isSupabaseConfigured, supabase } from "@/lib/supabase/client";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
-
-function homeRouteForRole(role?: string | null) {
-  if (role === "admin") return "/administracao";
-  if (role === "delivery") return "/entregador";
-  if (role === "screen") return "/painel";
-  return "/funcionario";
-}
 
 const LOGIN_LOCKED_UNTIL_KEY = "expedicao-login-locked-until";
 

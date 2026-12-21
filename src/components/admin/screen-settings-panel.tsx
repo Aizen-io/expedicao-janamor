@@ -203,8 +203,8 @@ export function ScreenSettingsPanel() {
         kind: "success",
         text:
           language === "pt"
-            ? "Senha personalizada removida. Usando a senha padrão do servidor."
-            : "Custom passcode cleared. Using the server environment passcode.",
+            ? "Senha padrão restaurada."
+            : "Default passcode restored.",
       });
     } catch (error) {
       setNotice({
@@ -268,8 +268,8 @@ export function ScreenSettingsPanel() {
           <AlertCircle size={18} />
           <span>
             {language === "pt"
-              ? "Execute a migration supabase/migrations/007_store_screen_settings.sql no Supabase SQL Editor para salvar alterações."
-              : "Run supabase/migrations/007_store_screen_settings.sql in the Supabase SQL Editor to persist changes."}
+              ? "As configurações do painel estão indisponíveis no momento. Contate o suporte."
+              : "Store screen settings are currently unavailable. Please contact support."}
           </span>
         </div>
       )}
@@ -303,13 +303,13 @@ export function ScreenSettingsPanel() {
             {settings.hasCustomPasscode
               ? language === "pt" ? "Senha personalizada ativa" : "Custom passcode active"
               : settings.hasEnvPasscode
-                ? language === "pt" ? "Usando senha padrão (.env.local)" : "Using default (.env.local)"
+                ? language === "pt" ? "Senha padrão ativa" : "Default passcode active"
                 : language === "pt" ? "Nenhuma senha configurada" : "No passcode configured"}
           </span>
           <small>
             {language === "pt"
-              ? "Armazenada com hash criptográfico no servidor. Nunca exposta ao navegador."
-              : "Stored with cryptographic hashing on the server. Never exposed to the browser."}
+              ? "Sua senha fica salva com segurança e nunca é exibida novamente."
+              : "Your passcode is stored securely and is never shown again."}
           </small>
         </div>
 
@@ -372,7 +372,7 @@ export function ScreenSettingsPanel() {
               disabled={savingPasscode}
             >
               <RotateCcw size={15} />
-              {language === "pt" ? "Voltar para senha padrão (.env)" : "Revert to server default (.env)"}
+              {language === "pt" ? "Restaurar senha padrão" : "Restore default passcode"}
             </button>
           )}
         </div>
@@ -400,8 +400,8 @@ export function ScreenSettingsPanel() {
         <fieldset className="field-group settings-first-group">
           <legend>
             {language === "pt"
-              ? "Tempo de aviso antes do prazo (amarelo)"
-              : "Due-soon warning threshold (amber)"}
+              ? "Aviso antes do prazo"
+              : "Deadline warning"}
           </legend>
           <div className="segmented warning-threshold-grid">
             {warningMinuteOptions.map((minutes) => (
@@ -417,8 +417,8 @@ export function ScreenSettingsPanel() {
           </div>
           <small className="settings-help">
             {language === "pt"
-              ? `Pedidos com menos de ${warningMinutes} minutos para entrega entram em destaque e disparam o alerta sonoro.`
-              : `Orders within ${warningMinutes} minutes of deadline highlight in amber and trigger the sound alert.`}
+              ? `Pedidos a menos de ${warningMinutes} min do prazo ficam em destaque e acionam o alerta sonoro.`
+              : `Orders within ${warningMinutes} min of the deadline are highlighted and trigger the sound alert.`}
           </small>
         </fieldset>
 
@@ -438,12 +438,12 @@ export function ScreenSettingsPanel() {
         <label className="settings-toggle-row">
           <div>
             <strong>
-              {language === "pt" ? "Mostrar observações nos cards da TV" : "Show order notes on TV cards"}
+              {language === "pt" ? "Mostrar observações na tela da loja" : "Show order notes on store screen"}
             </strong>
             <small>
               {language === "pt"
-                ? "Exibe observações importantes (ex.: instruções de embalagem) diretamente nos cards do /painel."
-                : "Displays important order notes directly on /painel queue cards."}
+                ? "Exibe observações importantes (como instruções de embalagem) nos cartões da fila."
+                : "Shows important order notes (such as packing instructions) on the queue cards."}
             </small>
           </div>
           <input
@@ -457,13 +457,13 @@ export function ScreenSettingsPanel() {
           <div>
             <strong>
               {language === "pt"
-                ? "Exigir aviso de comprovante para Ônibus e Transportadora"
-                : "Require proof warning for Bus & Carrier orders"}
+                ? "Alertar se faltar comprovante (Ônibus e Transportadora)"
+                : "Warn when proof is missing (Bus & Carrier)"}
             </strong>
             <small>
               {language === "pt"
-                ? "Pede confirmação extra antes de concluir pedidos de ônibus ou transportadora sem foto de comprovante."
-                : "Prompts for extra confirmation before completing bus or carrier orders without a proof photo."}
+                ? "Pede confirmação antes de concluir pedidos de ônibus ou transportadora sem foto de comprovante."
+                : "Asks for confirmation before completing bus or carrier orders without a proof photo."}
             </small>
           </div>
           <input
@@ -475,7 +475,7 @@ export function ScreenSettingsPanel() {
 
         <div className="settings-retention-box">
           <label className="field">
-            <span>{language === "pt" ? "Retenção de fotos de comprovante" : "Proof photo storage retention"}</span>
+            <span>{language === "pt" ? "Retenção de fotos de comprovante" : "Proof photo retention"}</span>
             <select
               value={proofRetentionDays}
               onChange={(event) => setProofRetentionDays(Number(event.target.value) as RetentionDays)}
@@ -483,15 +483,15 @@ export function ScreenSettingsPanel() {
               {retentionDayOptions.map((days) => (
                 <option key={days} value={days}>
                   {days === 0
-                    ? language === "pt" ? "Manter sempre (nunca apagar)" : "Keep forever (never delete)"
+                    ? language === "pt" ? "Manter sempre" : "Keep forever"
                     : language === "pt" ? `Manter por ${days} dias` : `Keep for ${days} days`}
                 </option>
               ))}
             </select>
             <small>
               {language === "pt"
-                ? "Remove arquivos antigos do Supabase Storage mantendo o histórico dos pedidos intacto."
-                : "Deletes expired WebP files from Supabase Storage while keeping order history intact."}
+                ? "Apaga fotos antigas automaticamente, mantendo o histórico dos pedidos intacto."
+                : "Automatically removes older photos while keeping order history intact."}
             </small>
           </label>
           {proofRetentionDays > 0 && (

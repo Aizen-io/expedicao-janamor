@@ -326,8 +326,8 @@ function DeliveryPortalContent() {
         kind: "success",
         text:
           language === "pt"
-            ? `${uploadedCount === 1 ? "Foto enviada" : `${uploadedCount} fotos enviadas`} em WebP (${latestProofs.length}/${MAX_PROOFS}). Clique em OK para concluir.`
-            : `${uploadedCount === 1 ? "Photo uploaded" : `${uploadedCount} photos uploaded`} as WebP (${latestProofs.length}/${MAX_PROOFS}). Tap OK when done.`,
+            ? `${uploadedCount === 1 ? "Foto enviada" : `${uploadedCount} fotos enviadas`} (${latestProofs.length}/${MAX_PROOFS}). Toque em OK para concluir.`
+            : `${uploadedCount === 1 ? "Photo uploaded" : `${uploadedCount} photos uploaded`} (${latestProofs.length}/${MAX_PROOFS}). Tap OK when done.`,
       });
       void loadArchive();
     } catch (error) {

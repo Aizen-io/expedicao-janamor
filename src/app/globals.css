@@ -623,22 +623,56 @@ a:focus-visible {
 }
 
 .sidebar .brand {
-  padding: 0 8px;
+  padding: 8px;
+  margin: -8px -4px 0;
+  border-radius: 12px;
+  transition: background-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sidebar .brand:hover {
+    background: var(--bg-subtle);
+  }
 }
 
 .sidebar-nav {
-  margin-top: 32px;
+  margin-top: 22px;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+  padding-bottom: 12px;
+}
+
+.nav-group {
   display: flex;
   flex-direction: column;
   gap: 4px;
 }
 
+.nav-group-label {
+  padding: 0 12px 4px;
+  color: var(--text-tertiary);
+  font-size: 0.6875rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.nav-group-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .nav-link {
-  min-height: 44px;
+  min-height: 40px;
   padding: 0 12px;
   display: flex;
   align-items: center;
-  gap: 12px;
+  gap: 11px;
   color: var(--text-secondary);
   border-radius: 10px;
   font-size: 0.875rem;
@@ -654,9 +688,11 @@ a:focus-visible {
 
 .sidebar-footer {
   margin-top: auto;
+  padding-top: 12px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+  border-top: 1px solid var(--border-subtle);
 }
 
 .sidebar-footer > .language-toggle {
@@ -1599,8 +1635,8 @@ a:focus-visible {
 .admin-section-nav {
   margin-bottom: 24px;
   padding: 5px;
-  display: grid;
-  grid-template-columns: repeat(6, minmax(0, 1fr));
+  display: none;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 5px;
   border: 1px solid var(--border-default);
   border-radius: var(--radius-md);
@@ -2729,13 +2765,14 @@ a:focus-visible {
 .store-screen {
   min-height: 100dvh;
   padding-bottom: 60px;
-  background-color: #163a5f;
+  background-color: #0d1522;
   background-image:
-    linear-gradient(180deg, rgba(14, 42, 74, 0.24) 0%, rgba(14, 42, 74, 0.34) 100%),
-    url("/assets/store/uyfydu6.jpg");
+    linear-gradient(180deg, rgba(10, 17, 29, 0.36) 0%, rgba(10, 17, 29, 0.52) 100%),
+    url("/assets/store/screen-bg.jpg");
   background-position: center;
   background-repeat: no-repeat;
   background-size: cover;
+  background-attachment: fixed;
 }
 
 .screen-header {
@@ -2746,9 +2783,11 @@ a:focus-visible {
   align-items: center;
   gap: 20px;
   color: #ffffff;
-  background: rgba(18, 52, 86, 0.88);
-  border-bottom: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 8px 24px rgba(10, 30, 52, 0.22);
+  background: rgba(12, 20, 34, 0.82);
+  backdrop-filter: blur(18px) saturate(150%);
+  -webkit-backdrop-filter: blur(18px) saturate(150%);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: 0 8px 28px rgba(4, 9, 18, 0.34);
 }
 
 .screen-brand {
@@ -3272,9 +3311,11 @@ a:focus-visible {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  color: var(--text-secondary);
-  border-top: 1px solid var(--border-default);
-  background: rgba(255, 255, 255, 0.96);
+  color: rgba(226, 232, 240, 0.86);
+  border-top: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(12, 20, 34, 0.88);
+  backdrop-filter: blur(16px) saturate(140%);
+  -webkit-backdrop-filter: blur(16px) saturate(140%);
   font-size: 0.78rem;
   font-weight: 500;
 }
@@ -3283,7 +3324,7 @@ a:focus-visible {
   display: flex;
   align-items: center;
   gap: 8px;
-  color: var(--status-success);
+  color: #34d399;
   font-weight: 700;
 }
 
@@ -4741,6 +4782,11 @@ a:focus-visible {
   .sidebar,
   .skeleton-sidebar {
     display: none;
+  }
+
+  .admin-section-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
   }
 
   .skeleton-shell {

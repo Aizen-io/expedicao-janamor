@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useEffect, useState } from "react";
 import {
@@ -16,6 +17,7 @@ import { AuthGate } from "@/components/auth-gate";
 import { StatusPill } from "@/components/status-pill";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { formatDateTime, labelFor } from "@/lib/i18n";
+import { homeRouteForRole } from "@/lib/roles";
 import { supabase } from "@/lib/supabase/client";
 import type {
   DeliveryProofItem,
@@ -166,7 +168,7 @@ function ProofViewerContent() {
   return (
     <main className="proof-viewer-page">
       <header className="proof-viewer-header no-print">
-        <div className="proof-viewer-brand">
+        <Link className="proof-viewer-brand" href={homeRouteForRole(profile?.role)}>
           <span className="brand-mark"><PackageCheck size={20} /></span>
           <div>
             <strong>
@@ -176,7 +178,7 @@ function ProofViewerContent() {
             </strong>
             <small>{order.reference_number} · {order.customer_name}</small>
           </div>
-        </div>
+        </Link>
         <div className="proof-viewer-actions">
           <button
             className="primary-button compact-action"

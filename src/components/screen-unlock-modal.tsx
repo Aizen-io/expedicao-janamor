@@ -84,8 +84,8 @@ export function ScreenUnlockModal({
       } else if (result?.error === "STORE_SCREEN_PASSCODE_MISSING") {
         setError(
           language === "pt"
-            ? "Defina STORE_SCREEN_PASSCODE no arquivo .env.local e reinicie o servidor."
-            : "Set STORE_SCREEN_PASSCODE in .env.local and restart the server.",
+            ? "Nenhuma senha do painel está configurada. Defina uma na Administração."
+            : "No store screen passcode is configured. Set one in Administration.",
         );
       } else {
         setError(language === "pt" ? "Senha do painel incorreta." : "Incorrect store screen passcode.");
