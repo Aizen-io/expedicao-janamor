@@ -1,4 +1,5 @@
 import { logger } from "@/lib/logger";
+import { getTrustedClientIp } from "@/lib/security";
 import {
   readScreenSettingsRow,
   safePlainCompare,
@@ -12,9 +13,7 @@ const COOLDOWN_MS = 60_000;
 const attemptMap = new Map<string, { failures: number; lockedUntil: number }>();
 
 function getClientKey(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  return forwarded || realIp || "local";
+  return getTrustedClientIp(request);
 }
 
 export async function POST(request: Request) {

@@ -1,8 +1,11 @@
 import { authorizeAdmin, authorizeRoles } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { isValidUuid } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const DELIVERABLE_STATUSES = new Set(["confirmado", "em_separacao", "pronto"]);
 
 export async function GET(
   request: Request,
@@ -12,13 +15,13 @@ export async function GET(
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  if (!id) return Response.json({ error: "Invalid ID" }, { status: 400 });
+  if (!isValidUuid(id)) return Response.json({ error: "Invalid ID" }, { status: 400 });
 
   // Single relational query: fetches order + all delivery_proofs in 1 DB round-trip (zero N+1).
   const { data: order, error } = await auth.client
     .from("shipping_requests")
     .select(
-      "id, reference_number, customer_name, delivery_type, transport_phase, payment_method, status, requester_name, requested_at, delivery_at, delivered_at, delivery_proof_path, delivery_proof_count, delivery_proof_uploaded_at, delivery_proof_uploaded_by, delivery_proof_uploader_name, delivery_proof_uploader_email, notes, delivery_proofs(id, request_id, storage_path, uploaded_by, uploader_name, uploader_email, created_at)",
+      "id, reference_number, customer_name, delivery_type, transport_phase, payment_method, status, requested_by, requester_name, requested_at, delivery_at, delivered_at, delivery_proof_path, delivery_proof_count, delivery_proof_uploaded_at, delivery_proof_uploaded_by, delivery_proof_uploader_name, delivery_proof_uploader_email, notes, delivery_proofs(id, request_id, storage_path, uploaded_by, uploader_name, uploader_email, created_at)",
     )
     .eq("id", id)
     .maybeSingle();
@@ -36,6 +39,17 @@ export async function GET(
   const rows = [...(rawProofs ?? [])].sort(
     (a, b) => new Date(a.created_at).getTime() - new Date(b.created_at).getTime(),
   );
+
+  // Enforce object-level authorization (BOLA / IDOR protection) since auth.client uses service_role.
+  if (auth.profile.role === "employee" && order.requested_by !== auth.user.id) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
+  }
+  if (auth.profile.role === "delivery") {
+    const uploadedByDriver = rows.some((row) => row.uploaded_by === auth.user.id);
+    if (!uploadedByDriver && !DELIVERABLE_STATUSES.has(order.status)) {
+      return Response.json({ error: "Forbidden" }, { status: 403 });
+    }
+  }
 
   if (rows.length === 0) {
     return Response.json({ error: "PROOF_NOT_FOUND" }, { status: 404 });
@@ -75,9 +89,12 @@ export async function DELETE(
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const { id } = await context.params;
-  if (!id) return Response.json({ error: "Invalid ID" }, { status: 400 });
+  if (!isValidUuid(id)) return Response.json({ error: "Invalid ID" }, { status: 400 });
 
   const proofId = new URL(request.url).searchParams.get("proofId")?.trim();
+  if (proofId && !isValidUuid(proofId)) {
+    return Response.json({ error: "Invalid proof ID" }, { status: 400 });
+  }
 
   let toDeleteQuery = auth.client
     .from("delivery_proofs")

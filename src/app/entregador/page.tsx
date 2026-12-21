@@ -477,7 +477,7 @@ function DeliveryPortalContent() {
               <p>
                 {language === "pt"
                   ? "Somente referências exatas de 15 dígitos confirmadas e em aberto."
-                  : "Only exact 15-digit confirmed active references can be opened."}
+                  : "Only exact 15-digit ref can log in"}
               </p>
             </div>
           </div>

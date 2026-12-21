@@ -1,11 +1,20 @@
 import { authorizeRoles } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import {
+  checkFixedWindowRateLimit,
+  detectImageMimeFromBytes,
+  isValidUuid,
+  type RateBucket,
+} from "@/lib/security";
 
 export const runtime = "nodejs";
 
 const ALLOWED_MIME = new Set(["image/webp", "image/jpeg", "image/png"]);
 const MAX_FILE_BYTES = 5 * 1024 * 1024;
 const MAX_PROOFS_PER_ORDER = 4;
+const UPLOAD_WINDOW_MS = 60_000;
+const MAX_UPLOADS_PER_WINDOW = 20;
+const uploadBuckets = new Map<string, RateBucket>();
 
 async function syncRequestProofSummary(
   client: ReturnType<typeof import("@/lib/supabase/admin").createAdminClient>,
@@ -43,6 +52,19 @@ export async function POST(request: Request) {
   const auth = await authorizeRoles(request, ["delivery", "admin"]);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+  const rateLimit = checkFixedWindowRateLimit(
+    uploadBuckets,
+    auth.user.id,
+    MAX_UPLOADS_PER_WINDOW,
+    UPLOAD_WINDOW_MS,
+  );
+  if (!rateLimit.allowed) {
+    return Response.json(
+      { error: "RATE_LIMITED", retryAfterSeconds: rateLimit.retryAfterSeconds },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+    );
+  }
+
   const formData = await request.formData().catch(() => null);
   if (!formData) {
     return Response.json({ error: "Invalid form data." }, { status: 400 });
@@ -51,7 +73,7 @@ export async function POST(request: Request) {
   const requestId = String(formData.get("requestId") ?? "").trim();
   const file = formData.get("file");
 
-  if (!requestId || !(file instanceof File)) {
+  if (!isValidUuid(requestId) || !(file instanceof File)) {
     return Response.json({ error: "Request ID and proof photo are required." }, { status: 400 });
   }
 
@@ -61,6 +83,12 @@ export async function POST(request: Request) {
 
   if (file.size <= 0 || file.size > MAX_FILE_BYTES) {
     return Response.json({ error: "Image must be under 5 MB." }, { status: 400 });
+  }
+
+  const buffer = Buffer.from(await file.arrayBuffer());
+  const detectedMime = detectImageMimeFromBytes(buffer);
+  if (!detectedMime) {
+    return Response.json({ error: "Invalid image file signature." }, { status: 400 });
   }
 
   const { data: existing, error: fetchError } = await auth.client
@@ -94,14 +122,13 @@ export async function POST(request: Request) {
     return Response.json({ error: "MAX_PROOFS_REACHED", max: MAX_PROOFS_PER_ORDER }, { status: 409 });
   }
 
-  const extension = file.type === "image/png" ? "png" : file.type === "image/jpeg" ? "jpg" : "webp";
+  const extension = detectedMime === "image/png" ? "png" : detectedMime === "image/jpeg" ? "jpg" : "webp";
   const storagePath = `proofs/${requestId}/${Date.now()}-${Math.random().toString(36).slice(2, 7)}.${extension}`;
-  const buffer = Buffer.from(await file.arrayBuffer());
 
   const { error: uploadError } = await auth.client.storage
     .from("delivery-proofs")
     .upload(storagePath, buffer, {
-      contentType: file.type,
+      contentType: detectedMime,
       cacheControl: "31536000",
       upsert: false,
     });
@@ -158,18 +185,23 @@ export async function DELETE(request: Request) {
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
   const proofId = new URL(request.url).searchParams.get("proofId")?.trim();
-  if (!proofId) {
+  if (!isValidUuid(proofId)) {
     return Response.json({ error: "Proof ID is required." }, { status: 400 });
   }
 
   const { data: proof, error: proofError } = await auth.client
     .from("delivery_proofs")
-    .select("id, request_id, storage_path")
+    .select("id, request_id, storage_path, uploaded_by")
     .eq("id", proofId)
     .maybeSingle();
 
   if (proofError || !proof) {
     return Response.json({ error: "Proof not found." }, { status: 404 });
+  }
+
+  // Non-admins can only delete proofs they uploaded themselves.
+  if (auth.profile.role !== "admin" && proof.uploaded_by !== auth.user.id) {
+    return Response.json({ error: "Forbidden" }, { status: 403 });
   }
 
   const { data: order } = await auth.client

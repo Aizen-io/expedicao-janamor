@@ -1,8 +1,21 @@
 import { authorizeAdmin } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { checkFixedWindowRateLimit, type RateBucket } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
+
+const ALLOWED_STATUSES = new Set([
+  "solicitado",
+  "confirmado",
+  "em_separacao",
+  "pronto",
+  "entregue",
+  "cancelado",
+]);
+const SEARCH_WINDOW_MS = 60_000;
+const MAX_SEARCHES_PER_WINDOW = 60;
+const searchBuckets = new Map<string, RateBucket>();
 
 /**
  * Full-database indexed search across all historical orders (not limited by the 500-row client cache).
@@ -13,9 +26,26 @@ export async function GET(request: Request) {
   const auth = await authorizeAdmin(request);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
+  const rateLimit = checkFixedWindowRateLimit(
+    searchBuckets,
+    auth.user.id,
+    MAX_SEARCHES_PER_WINDOW,
+    SEARCH_WINDOW_MS,
+  );
+  if (!rateLimit.allowed) {
+    return Response.json(
+      { error: "RATE_LIMITED", retryAfterSeconds: rateLimit.retryAfterSeconds },
+      { status: 429, headers: { "Retry-After": String(rateLimit.retryAfterSeconds) } },
+    );
+  }
+
   const url = new URL(request.url);
-  const rawQuery = (url.searchParams.get("q") ?? "").trim();
+  const rawQuery = (url.searchParams.get("q") ?? "").trim().slice(0, 80);
   const status = (url.searchParams.get("status") ?? "").trim();
+
+  if (status && !ALLOWED_STATUSES.has(status)) {
+    return Response.json({ error: "Invalid status filter." }, { status: 400 });
+  }
 
   if (rawQuery.length < 2) {
     return Response.json({ requests: [] });

@@ -1,9 +1,22 @@
+import { authorizeAdmin } from "@/lib/supabase/admin";
 import { getScreenSettingsCacheStats } from "@/lib/supabase/screen-settings-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
 
-export async function GET() {
+export async function GET(request: Request) {
+  const admin = await authorizeAdmin(request).catch(() => null);
+
+  if (!admin) {
+    return Response.json(
+      {
+        status: "ok",
+        timestamp: new Date().toISOString(),
+      },
+      { headers: { "Cache-Control": "no-store" } },
+    );
+  }
+
   return Response.json(
     {
       status: "ok",
@@ -20,8 +33,6 @@ export async function GET() {
         screenSettings: getScreenSettingsCacheStats(),
       },
     },
-    {
-      headers: { "Cache-Control": "no-store" },
-    },
+    { headers: { "Cache-Control": "no-store" } },
   );
 }

@@ -1,5 +1,7 @@
 import "server-only";
 
+import { getTrustedClientIp } from "@/lib/security";
+
 export const EMAIL_MAX_ATTEMPTS = 5;
 export const EMAIL_COOLDOWN_MS = 60_000; // 60 seconds
 export const IP_MAX_ATTEMPTS = 15;
@@ -18,9 +20,7 @@ const accountAttempts = new Map<string, AttemptRecord>();
 const ipAttempts = new Map<string, AttemptRecord>();
 
 export function getClientIp(request: Request): string {
-  const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim();
-  const realIp = request.headers.get("x-real-ip")?.trim();
-  return forwarded || realIp || "local";
+  return getTrustedClientIp(request);
 }
 
 function normalizeEmail(email: string): string {

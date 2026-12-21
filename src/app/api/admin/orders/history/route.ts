@@ -1,5 +1,6 @@
 import { authorizeAdmin } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { isValidIsoDate } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -15,6 +16,9 @@ export async function GET(request: Request) {
 
   const url = new URL(request.url);
   const cursor = url.searchParams.get("cursor")?.trim() || null;
+  if (cursor && !isValidIsoDate(cursor)) {
+    return Response.json({ error: "Invalid cursor format." }, { status: 400 });
+  }
   const rawLimit = Number(url.searchParams.get("limit") ?? "200");
   const limit = Number.isFinite(rawLimit) ? Math.min(Math.max(10, rawLimit), 200) : 200;
 
