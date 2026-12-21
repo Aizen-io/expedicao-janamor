@@ -16,15 +16,65 @@ function homeRouteForRole(role?: string | null) {
   return "/funcionario";
 }
 
+const LOGIN_LOCKED_UNTIL_KEY = "expedicao-login-locked-until";
+
+function readLockedUntil(): number {
+  if (typeof window === "undefined") return 0;
+  const raw = window.sessionStorage.getItem(LOGIN_LOCKED_UNTIL_KEY);
+  const parsed = raw ? Number(raw) : 0;
+  return Number.isFinite(parsed) && parsed > Date.now() ? parsed : 0;
+}
+
+function writeLockedUntil(timestamp: number) {
+  if (typeof window === "undefined") return;
+  if (timestamp > Date.now()) {
+    window.sessionStorage.setItem(LOGIN_LOCKED_UNTIL_KEY, String(timestamp));
+  } else {
+    window.sessionStorage.removeItem(LOGIN_LOCKED_UNTIL_KEY);
+  }
+}
+
 export default function LoginPage() {
   const router = useRouter();
   const { user, profile } = useAuth();
-  const { t } = useLanguage();
+  const { language, t } = useLanguage();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  const [lockedUntil, setLockedUntil] = useState(0);
+  const [now, setNow] = useState(0);
+
+  useEffect(() => {
+    const timer = window.setTimeout(() => {
+      const stored = readLockedUntil();
+      const current = Date.now();
+      if (stored > current) {
+        setNow(current);
+        setLockedUntil(stored);
+      }
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    if (lockedUntil <= 0) return;
+
+    const interval = window.setInterval(() => {
+      const current = Date.now();
+      if (current >= lockedUntil) {
+        writeLockedUntil(0);
+        setLockedUntil(0);
+      } else {
+        setNow(current);
+      }
+    }, 1000);
+
+    return () => window.clearInterval(interval);
+  }, [lockedUntil]);
+
+  const secondsLeft = lockedUntil > now ? Math.ceil((lockedUntil - now) / 1000) : 0;
 
   useEffect(() => {
     if (user && profile) {
@@ -32,26 +82,91 @@ export default function LoginPage() {
     }
   }, [profile, router, user]);
 
+  function applyLockout(retryAfterSeconds: number) {
+    const seconds = Math.max(1, retryAfterSeconds);
+    const current = Date.now();
+    const until = current + seconds * 1000;
+    writeLockedUntil(until);
+    setNow(current);
+    setLockedUntil(until);
+    setError("");
+  }
+
   async function handleSubmit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (submitting || secondsLeft > 0) return;
+
     if (!supabase) {
       setError(t("configMissing"));
       return;
     }
+
     setSubmitting(true);
     setError("");
-    const { data, error: signInError } = await supabase.auth.signInWithPassword({ email, password });
-    if (signInError) setError(t("loginError"));
-    else if (data.user) {
-      const { data: userProfile } = await supabase
-        .from("profiles")
-        .select("role")
-        .eq("id", data.user.id)
-        .single();
-      router.replace(homeRouteForRole(userProfile?.role));
+
+    try {
+      const response = await fetch("/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ email, password }),
+      });
+
+      const result = (await response.json().catch(() => null)) as {
+        role?: string | null;
+        session?: { access_token: string; refresh_token: string };
+        error?: string;
+        retryAfterSeconds?: number;
+        attemptsRemaining?: number;
+      } | null;
+
+      if (response.status === 429 || result?.error === "RATE_LIMITED") {
+        applyLockout(result?.retryAfterSeconds ?? 60);
+        setPassword("");
+        return;
+      }
+
+      if (result?.error === "CONFIG_MISSING") {
+        setError(t("configMissing"));
+        return;
+      }
+
+      if (!response.ok || !result?.session) {
+        const remaining = result?.attemptsRemaining;
+        if (typeof remaining === "number" && remaining > 0 && remaining <= 2) {
+          setError(
+            language === "pt"
+              ? `${t("loginError")} (${remaining} ${remaining === 1 ? "tentativa restante" : "tentativas restantes"})`
+              : `${t("loginError")} (${remaining} ${remaining === 1 ? "attempt remaining" : "attempts remaining"})`,
+          );
+        } else {
+          setError(t("loginError"));
+        }
+        return;
+      }
+
+      writeLockedUntil(0);
+      setLockedUntil(0);
+
+      await supabase.auth.setSession({
+        access_token: result.session.access_token,
+        refresh_token: result.session.refresh_token,
+      });
+
+      router.replace(homeRouteForRole(result.role));
+    } catch {
+      setError(t("loginNetworkError"));
+    } finally {
+      setSubmitting(false);
     }
-    setSubmitting(false);
   }
+
+  const rateLimitMessage =
+    secondsLeft > 0
+      ? language === "pt"
+        ? `Muitas tentativas de login. Aguarde ${secondsLeft}s para tentar novamente.`
+        : `Too many login attempts. Please wait ${secondsLeft}s before trying again.`
+      : "";
+  const displayedError = rateLimitMessage || error;
 
   return (
     <main className="login-page">
@@ -129,11 +244,20 @@ export default function LoginPage() {
             </span>
           </label>
 
-          {error && <div className="form-error" role="alert">{error}</div>}
+          {displayedError && <div className="form-error" role="alert">{displayedError}</div>}
           {!isSupabaseConfigured && <div className="config-note">{t("configMissing")}</div>}
 
-          <button className="primary-button login-button" type="submit" disabled={submitting}>
-            {submitting ? t("loading") : t("signIn")}<ArrowRight size={18} />
+          <button
+            className="primary-button login-button"
+            type="submit"
+            disabled={submitting || secondsLeft > 0}
+          >
+            {submitting
+              ? t("loading")
+              : secondsLeft > 0
+                ? `${t("loginLockedButton")} (${secondsLeft}s)`
+                : t("signIn")}
+            {secondsLeft === 0 && <ArrowRight size={18} />}
           </button>
 
           <div className="login-install-slot">
