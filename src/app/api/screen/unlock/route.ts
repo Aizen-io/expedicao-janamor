@@ -1,4 +1,9 @@
 import { logger } from "@/lib/logger";
+import {
+  checkScreenUnlockRateLimitPersistent,
+  clearScreenUnlockFailuresPersistent,
+  recordScreenUnlockFailurePersistent,
+} from "@/lib/login-rate-limit";
 import { getTrustedClientIp } from "@/lib/security";
 import {
   readScreenSettingsRow,
@@ -8,41 +13,14 @@ import {
 
 export const runtime = "nodejs";
 
-const MAX_ATTEMPTS = 5;
-const COOLDOWN_MS = 60_000;
-const MAX_TRACKED_IPS = 500;
-const attemptMap = new Map<string, { failures: number; lockedUntil: number }>();
-
-function getClientKey(request: Request): string {
-  return getTrustedClientIp(request);
-}
-
-function pruneAttemptMap(now: number, reserveForKey: string) {
-  if (attemptMap.size < MAX_TRACKED_IPS) return;
-
-  for (const [key, entry] of attemptMap.entries()) {
-    if (entry.lockedUntil > 0 && entry.lockedUntil <= now) {
-      attemptMap.delete(key);
-    }
-  }
-
-  while (!attemptMap.has(reserveForKey) && attemptMap.size >= MAX_TRACKED_IPS) {
-    const oldestKey = attemptMap.keys().next().value;
-    if (oldestKey === undefined) break;
-    attemptMap.delete(oldestKey);
-  }
-}
-
 export async function POST(request: Request) {
-  const clientKey = getClientKey(request);
-  const now = Date.now();
-  const record = attemptMap.get(clientKey);
+  const clientKey = getTrustedClientIp(request);
+  const preCheck = await checkScreenUnlockRateLimitPersistent(clientKey);
 
-  if (record && record.lockedUntil > now) {
-    const retryAfterSeconds = Math.ceil((record.lockedUntil - now) / 1000);
+  if (!preCheck.allowed) {
     return Response.json(
-      { error: "RATE_LIMITED", retryAfterSeconds },
-      { status: 429, headers: { "Retry-After": String(retryAfterSeconds) } },
+      { error: "RATE_LIMITED", retryAfterSeconds: preCheck.retryAfterSeconds },
+      { status: 429, headers: { "Retry-After": String(preCheck.retryAfterSeconds) } },
     );
   }
 
@@ -66,31 +44,25 @@ export async function POST(request: Request) {
     : false;
 
   if (!isValid) {
-    const nextFailures =
-      (record && record.lockedUntil > 0 && record.lockedUntil <= now ? 0 : record?.failures ?? 0) +
-      1;
-    const lockedUntil = nextFailures >= MAX_ATTEMPTS ? now + COOLDOWN_MS : 0;
-    pruneAttemptMap(now, clientKey);
-    attemptMap.delete(clientKey);
-    attemptMap.set(clientKey, { failures: nextFailures, lockedUntil });
+    const failure = await recordScreenUnlockFailurePersistent(clientKey);
 
-    if (lockedUntil > 0) {
+    if (failure.locked) {
       logger.warn("api/screen/unlock", "Kiosk passcode rate limit triggered", {
         clientKey,
-        failures: nextFailures,
+        retryAfterSeconds: failure.retryAfterSeconds,
       });
       return Response.json(
-        { error: "RATE_LIMITED", retryAfterSeconds: Math.ceil(COOLDOWN_MS / 1000) },
-        { status: 429, headers: { "Retry-After": String(Math.ceil(COOLDOWN_MS / 1000)) } },
+        { error: "RATE_LIMITED", retryAfterSeconds: failure.retryAfterSeconds },
+        { status: 429, headers: { "Retry-After": String(failure.retryAfterSeconds) } },
       );
     }
 
     return Response.json(
-      { error: "INVALID_PASSCODE", attemptsRemaining: MAX_ATTEMPTS - nextFailures },
+      { error: "INVALID_PASSCODE", attemptsRemaining: failure.attemptsRemaining },
       { status: 401 },
     );
   }
 
-  attemptMap.delete(clientKey);
+  await clearScreenUnlockFailuresPersistent(clientKey);
   return Response.json({ unlocked: true });
 }

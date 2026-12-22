@@ -2,10 +2,10 @@ import { createServerClient } from "@supabase/ssr";
 import { cookies } from "next/headers";
 import { logger } from "@/lib/logger";
 import {
-  checkLoginRateLimit,
-  clearLoginFailures,
+  checkLoginRateLimitPersistent,
+  clearLoginFailuresPersistent,
   getClientIp,
-  recordLoginFailure,
+  recordLoginFailurePersistent,
 } from "@/lib/login-rate-limit";
 
 export const runtime = "nodejs";
@@ -32,7 +32,7 @@ export async function POST(request: Request) {
   }
 
   const clientIp = getClientIp(request);
-  const preCheck = checkLoginRateLimit(clientIp, email);
+  const preCheck = await checkLoginRateLimitPersistent(clientIp, email);
 
   if (!preCheck.allowed) {
     logger.warn("api/auth/login", "Login request blocked by rate limit", {
@@ -73,7 +73,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const failure = recordLoginFailure(clientIp, email);
+    const failure = await recordLoginFailurePersistent(clientIp, email);
     if (failure.locked) {
       logger.warn("api/auth/login", "Login rate limit triggered after failed attempts", {
         clientIp,
@@ -92,7 +92,7 @@ export async function POST(request: Request) {
     );
   }
 
-  clearLoginFailures(clientIp, email);
+  await clearLoginFailuresPersistent(clientIp, email);
 
   const { data: userProfile } = await ssrClient
     .from("profiles")
