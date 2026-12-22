@@ -3424,6 +3424,31 @@ a:focus-visible {
   font-weight: 700;
 }
 
+.sound-reminder-bar {
+  margin: 14px clamp(20px, 3vw, 44px) 0;
+  padding: 10px 16px;
+  display: inline-flex;
+  align-items: center;
+  gap: 9px;
+  border: 1px solid rgba(251, 191, 36, 0.35);
+  border-radius: 999px;
+  background: rgba(15, 23, 42, 0.72);
+  backdrop-filter: blur(12px);
+  -webkit-backdrop-filter: blur(12px);
+  color: #fde68a;
+  font-size: 0.8125rem;
+  font-weight: 600;
+  transition: background-color var(--duration-fast) var(--ease-out),
+    border-color var(--duration-fast) var(--ease-out);
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .sound-reminder-bar:hover {
+    background: rgba(15, 23, 42, 0.88);
+    border-color: rgba(251, 191, 36, 0.6);
+  }
+}
+
 /* ==========================================================================
    Completed History (/administracao/historico) & Store Screen Settings
    ========================================================================== */

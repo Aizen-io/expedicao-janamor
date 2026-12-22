@@ -36,7 +36,7 @@ export function ScreenSettingsPanel() {
     showNotes: false,
     screenTitle: "",
     requireProofForShipping: false,
-    proofRetentionDays: 180,
+    proofRetentionDays: 0,
     hasCustomPasscode: false,
     hasEnvPasscode: false,
     tableReady: true,
@@ -46,7 +46,7 @@ export function ScreenSettingsPanel() {
   const [showNotes, setShowNotes] = useState(false);
   const [screenTitle, setScreenTitle] = useState("");
   const [requireProofForShipping, setRequireProofForShipping] = useState(false);
-  const [proofRetentionDays, setProofRetentionDays] = useState<RetentionDays>(180);
+  const [proofRetentionDays, setProofRetentionDays] = useState<RetentionDays>(0);
 
   const [newPasscode, setNewPasscode] = useState("");
   const [confirmPasscode, setConfirmPasscode] = useState("");

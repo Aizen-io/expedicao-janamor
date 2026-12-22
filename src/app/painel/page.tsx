@@ -240,6 +240,21 @@ function StoreScreenContent() {
 
       <AlertFeed alerts={alerts} mode="screen" />
 
+      {!soundEnabled && (
+        <button
+          type="button"
+          className="sound-reminder-bar"
+          onClick={toggleSound}
+        >
+          <VolumeX size={16} />
+          <span>
+            {language === "pt"
+              ? "Som dos alertas desativado — toque aqui para ativar"
+              : "Alert sound is muted — tap here to enable"}
+          </span>
+        </button>
+      )}
+
       {attentionCount > 0 && (
         <div className={`urgent-banner${soundEnabled && hasUnacknowledgedAttention ? " ringing" : ""}`}>
           <span className="urgent-banner-icon"><BellRing size={22} /></span>

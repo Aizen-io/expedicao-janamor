@@ -2,7 +2,7 @@ export type WarningMinutes = 15 | 30 | 45 | 60;
 export type RetentionDays = 0 | 30 | 90 | 180 | 365;
 
 export const warningMinuteOptions: WarningMinutes[] = [15, 30, 45, 60];
-export const retentionDayOptions: RetentionDays[] = [30, 90, 180, 365, 0];
+export const retentionDayOptions: RetentionDays[] = [0, 30, 90, 180, 365];
 
 export interface StoreScreenPublicSettings {
   warningMinutes: WarningMinutes;
@@ -23,7 +23,7 @@ export const defaultStoreScreenSettings: StoreScreenPublicSettings = {
   showNotes: false,
   screenTitle: "",
   requireProofForShipping: false,
-  proofRetentionDays: 180,
+  proofRetentionDays: 0,
 };
 
 export function normalizeWarningMinutes(value: unknown): WarningMinutes {
@@ -35,5 +35,5 @@ export function normalizeWarningMinutes(value: unknown): WarningMinutes {
 export function normalizeRetentionDays(value: unknown): RetentionDays {
   const num = Number(value);
   if (num === 0 || num === 30 || num === 90 || num === 180 || num === 365) return num;
-  return 180;
+  return 0;
 }

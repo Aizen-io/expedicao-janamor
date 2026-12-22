@@ -238,9 +238,9 @@ describe("R3: Backend Check", () => {
 
     test("screen-settings.ts normalizes warningMinutes and proofRetentionDays", () => {
       assert.deepEqual(warningMinuteOptions, [15, 30, 45, 60]);
-      assert.deepEqual(retentionDayOptions, [30, 90, 180, 365, 0]);
+      assert.deepEqual(retentionDayOptions, [0, 30, 90, 180, 365]);
       assert.equal(defaultStoreScreenSettings.warningMinutes, 30);
-      assert.equal(defaultStoreScreenSettings.proofRetentionDays, 180);
+      assert.equal(defaultStoreScreenSettings.proofRetentionDays, 0);
 
       for (const valid of [15, 30, 45, 60]) {
         assert.equal(normalizeWarningMinutes(valid), valid);
@@ -255,7 +255,7 @@ describe("R3: Backend Check", () => {
         assert.equal(normalizeRetentionDays(String(valid)), valid);
       }
       for (const invalid of [-1, 15, 60, 730, "abc", undefined, Number.NaN]) {
-        assert.equal(normalizeRetentionDays(invalid), 180);
+        assert.equal(normalizeRetentionDays(invalid), 0);
       }
     });
 
