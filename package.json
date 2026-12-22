@@ -7,7 +7,12 @@
     "build": "next build",
     "start": "next start",
     "lint": "eslint .",
-    "typecheck": "tsc --noEmit"
+    "typecheck": "tsc --noEmit",
+    "check:security": "node --test scripts/checks/security.check.mjs",
+    "check:ui": "node --test scripts/checks/ui.check.mjs",
+    "check:backend": "node --test scripts/checks/backend.check.mjs",
+    "check:capacity": "node --test scripts/checks/capacity.check.mjs",
+    "check:all": "node scripts/checks/run-all.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "latest",

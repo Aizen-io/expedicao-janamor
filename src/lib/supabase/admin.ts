@@ -4,7 +4,19 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { logger } from "@/lib/logger";
-import type { UserRole } from "@/lib/types";
+import type { Profile, UserRole } from "@/lib/types";
+
+const PROFILE_CACHE_TTL_MS = 10_000;
+const MAX_PROFILE_CACHE_ENTRIES = 200;
+const profileCache = new Map<string, { profile: Profile; expiresAt: number }>();
+
+export function invalidateProfileCache(userId?: string) {
+  if (userId) {
+    profileCache.delete(userId);
+    return;
+  }
+  profileCache.clear();
+}
 
 export function createAdminClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL?.trim();
@@ -37,10 +49,16 @@ async function resolveUserFromCookies() {
 }
 
 export async function authorizeRoles(request: Request, allowedRoles: UserRole[]) {
-  const client = createAdminClient();
   const authorization = request.headers.get("authorization");
   const token = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : null;
+  const cookieHeader = request.headers.get("cookie") ?? "";
+  const hasSbCookie = /(?:^|;\s*)sb-/.test(cookieHeader);
 
+  if (!token && !hasSbCookie) {
+    return null;
+  }
+
+  const client = createAdminClient();
   let user = null;
 
   if (token) {
@@ -48,13 +66,14 @@ export async function authorizeRoles(request: Request, allowedRoles: UserRole[])
     if (!userError && userData.user) {
       user = userData.user;
     } else {
-      logger.warn("authorizeRoles", "Bearer token validation failed; trying SSR cookies", {
+      logger.warn("authorizeRoles", "Bearer token validation failed", {
         reason: userError?.message ?? "no_user",
+        hasSbCookie,
       });
     }
   }
 
-  if (!user) {
+  if (!user && hasSbCookie) {
     user = await resolveUserFromCookies();
   }
 
@@ -65,18 +84,52 @@ export async function authorizeRoles(request: Request, allowedRoles: UserRole[])
     return null;
   }
 
-  const { data: profile, error: profileError } = await client
-    .from("profiles")
-    .select("id, full_name, email, role, created_at")
-    .eq("id", user.id)
-    .single();
+  const now = Date.now();
+  const cached = profileCache.get(user.id);
+  let profile: Profile | null = null;
 
-  if (profileError || !profile || !allowedRoles.includes(profile.role as UserRole)) {
-    logger.warn("authorizeRoles", "Forbidden or missing profile for user", {
+  if (cached && now < cached.expiresAt) {
+    profile = cached.profile;
+  } else {
+    if (cached) profileCache.delete(user.id);
+
+    const { data: fetchedProfile, error: profileError } = await client
+      .from("profiles")
+      .select("id, full_name, email, role, created_at")
+      .eq("id", user.id)
+      .single();
+
+    if (profileError || !fetchedProfile) {
+      logger.warn("authorizeRoles", "Forbidden or missing profile for user", {
+        userId: user.id,
+        role: "missing",
+        allowedRoles,
+        error: profileError?.message,
+      });
+      return null;
+    }
+
+    profile = fetchedProfile as Profile;
+
+    if (profileCache.size >= MAX_PROFILE_CACHE_ENTRIES) {
+      for (const [k, entry] of profileCache.entries()) {
+        if (now >= entry.expiresAt) profileCache.delete(k);
+      }
+      while (profileCache.size >= MAX_PROFILE_CACHE_ENTRIES) {
+        const oldestKey = profileCache.keys().next().value;
+        if (oldestKey === undefined) break;
+        profileCache.delete(oldestKey);
+      }
+    }
+
+    profileCache.set(user.id, { profile, expiresAt: now + PROFILE_CACHE_TTL_MS });
+  }
+
+  if (!allowedRoles.includes(profile.role as UserRole)) {
+    logger.warn("authorizeRoles", "Forbidden role for user", {
       userId: user.id,
-      role: profile?.role ?? "missing",
+      role: profile.role,
       allowedRoles,
-      error: profileError?.message,
     });
     return null;
   }

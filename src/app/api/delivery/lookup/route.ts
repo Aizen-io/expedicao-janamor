@@ -1,5 +1,6 @@
 import { authorizeRoles } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
+import { checkFixedWindowRateLimit, type RateBucket } from "@/lib/security";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -7,27 +8,18 @@ export const dynamic = "force-dynamic";
 const DELIVERABLE_STATUSES = new Set(["confirmado", "em_separacao", "pronto"]);
 const WINDOW_MS = 60_000;
 const MAX_LOOKUPS_PER_WINDOW = 20;
-const lookupBuckets = new Map<string, { count: number; resetAt: number }>();
-
-function checkLookupRateLimit(key: string): { allowed: boolean; retryAfterSeconds: number } {
-  const now = Date.now();
-  const current = lookupBuckets.get(key);
-  if (!current || now >= current.resetAt) {
-    lookupBuckets.set(key, { count: 1, resetAt: now + WINDOW_MS });
-    return { allowed: true, retryAfterSeconds: 0 };
-  }
-  if (current.count >= MAX_LOOKUPS_PER_WINDOW) {
-    return { allowed: false, retryAfterSeconds: Math.max(1, Math.ceil((current.resetAt - now) / 1000)) };
-  }
-  current.count += 1;
-  return { allowed: true, retryAfterSeconds: 0 };
-}
+const lookupBuckets = new Map<string, RateBucket>();
 
 export async function GET(request: Request) {
   const auth = await authorizeRoles(request, ["delivery", "admin"]);
   if (!auth) return Response.json({ error: "Unauthorized" }, { status: 401 });
 
-  const rateLimit = checkLookupRateLimit(auth.user.id);
+  const rateLimit = checkFixedWindowRateLimit(
+    lookupBuckets,
+    auth.user.id,
+    MAX_LOOKUPS_PER_WINDOW,
+    WINDOW_MS,
+  );
   if (!rateLimit.allowed) {
     logger.warn("api/delivery/lookup", "Delivery lookup rate limit exceeded", {
       userId: auth.user.id,

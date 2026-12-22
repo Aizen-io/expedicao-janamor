@@ -91,11 +91,20 @@ export async function POST(request: Request) {
     return Response.json({ error: "Invalid image file signature." }, { status: 400 });
   }
 
-  const { data: existing, error: fetchError } = await auth.client
-    .from("shipping_requests")
-    .select("id, status")
-    .eq("id", requestId)
-    .maybeSingle();
+  const [
+    { data: existing, error: fetchError },
+    { count },
+  ] = await Promise.all([
+    auth.client
+      .from("shipping_requests")
+      .select("id, status")
+      .eq("id", requestId)
+      .maybeSingle(),
+    auth.client
+      .from("delivery_proofs")
+      .select("id", { count: "exact", head: true })
+      .eq("request_id", requestId),
+  ]);
 
   if (fetchError || !existing) {
     return Response.json({ error: "Order not found." }, { status: 404 });
@@ -112,11 +121,6 @@ export async function POST(request: Request) {
   if (!["confirmado", "em_separacao", "pronto"].includes(existing.status)) {
     return Response.json({ error: "NOT_CONFIRMED" }, { status: 409 });
   }
-
-  const { count } = await auth.client
-    .from("delivery_proofs")
-    .select("id", { count: "exact", head: true })
-    .eq("request_id", requestId);
 
   if ((count ?? 0) >= MAX_PROOFS_PER_ORDER) {
     return Response.json({ error: "MAX_PROOFS_REACHED", max: MAX_PROOFS_PER_ORDER }, { status: 409 });

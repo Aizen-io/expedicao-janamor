@@ -30,7 +30,7 @@ import { defaultStoreScreenSettings, type StoreScreenPublicSettings } from "@/li
 import { supabase } from "@/lib/supabase/client";
 import { formatSaoPauloClockDate, formatSaoPauloClockTime } from "@/lib/timezone";
 import { getUrgency } from "@/lib/urgency";
-import type { ShippingRequest } from "@/lib/types";
+import type { Language, ShippingRequest } from "@/lib/types";
 import { useAuth } from "@/providers/auth-provider";
 import { useLanguage } from "@/providers/language-provider";
 
@@ -48,7 +48,7 @@ function StoreScreenContent() {
   const router = useRouter();
   const { profile } = useAuth();
   const { language, t } = useLanguage();
-  const now = useNow(1_000);
+  const now = useNow(15_000);
   const { requests, loading } = useRequests({ activeOnly: true });
   const { alerts } = useAlerts("screen");
   const [soundEnabled, setSoundEnabled] = useState(false);
@@ -209,9 +209,6 @@ function StoreScreenContent() {
     else void document.exitFullscreen();
   }
 
-  const clock = formatSaoPauloClockTime(now, language);
-  const date = formatSaoPauloClockDate(now, language);
-
   return (
     <main className="store-screen">
       <header className="screen-header">
@@ -237,7 +234,7 @@ function StoreScreenContent() {
           <LanguageToggle />
           <button className="screen-tool" type="button" onClick={fullscreen} aria-label={t("fullscreen")}><Maximize2 size={18} /><span>{t("fullscreen")}</span></button>
           <button className="screen-tool" type="button" onClick={() => setUnlockOpen(true)} aria-label={language === "pt" ? "Sair do painel" : "Exit screen"}><Lock size={17} /><span>{t("signOut")}</span></button>
-          <div className="screen-clock"><strong>{clock}</strong><small>{date}</small></div>
+          <StoreClock language={language} />
         </div>
       </header>
 
@@ -315,6 +312,19 @@ function StoreScreenContent() {
         }}
       />
     </main>
+  );
+}
+
+function StoreClock({ language }: { language: Language }) {
+  const now = useNow(1_000);
+  const clock = formatSaoPauloClockTime(now, language);
+  const date = formatSaoPauloClockDate(now, language);
+
+  return (
+    <div className="screen-clock">
+      <strong>{clock}</strong>
+      <small>{date}</small>
+    </div>
   );
 }
 

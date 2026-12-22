@@ -1,4 +1,4 @@
-import { authorizeAdmin } from "@/lib/supabase/admin";
+import { authorizeAdmin, invalidateProfileCache } from "@/lib/supabase/admin";
 
 export const runtime = "nodejs";
 
@@ -111,6 +111,7 @@ export async function PATCH(request: Request) {
     if (error) return Response.json({ error: "Unable to update employee." }, { status: 500 });
   }
 
+  invalidateProfileCache(body.id);
   return Response.json({ success: true });
 }
 
@@ -124,6 +125,7 @@ export async function DELETE(request: Request) {
 
   const { error } = await auth.client.auth.admin.deleteUser(id);
   if (error) return Response.json({ error: error.message }, { status: 400 });
+  invalidateProfileCache(id);
   return Response.json({ success: true });
   
 }

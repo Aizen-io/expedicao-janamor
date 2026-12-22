@@ -66,6 +66,8 @@ export interface RateBucket {
   resetAt: number;
 }
 
+const MAX_RATE_BUCKETS = 1000;
+
 export function checkFixedWindowRateLimit(
   buckets: Map<string, RateBucket>,
   key: string,
@@ -78,10 +80,16 @@ export function checkFixedWindowRateLimit(
     for (const [k, entry] of buckets.entries()) {
       if (now >= entry.resetAt) buckets.delete(k);
     }
+    while (!buckets.has(key) && buckets.size >= MAX_RATE_BUCKETS) {
+      const oldestKey = buckets.keys().next().value;
+      if (oldestKey === undefined) break;
+      buckets.delete(oldestKey);
+    }
   }
 
   const current = buckets.get(key);
   if (!current || now >= current.resetAt) {
+    buckets.delete(key);
     buckets.set(key, { count: 1, resetAt: now + windowMs });
     return { allowed: true, retryAfterSeconds: 0 };
   }

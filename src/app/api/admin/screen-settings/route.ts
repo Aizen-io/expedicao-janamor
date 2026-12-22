@@ -2,7 +2,7 @@ import { authorizeAdmin } from "@/lib/supabase/admin";
 import { logger } from "@/lib/logger";
 import { normalizeRetentionDays, normalizeWarningMinutes } from "@/lib/screen-settings";
 import {
-  hashPasscode,
+  hashPasscodeAsync,
   invalidateScreenSettingsCache,
   readScreenSettingsRow,
 } from "@/lib/supabase/screen-settings-server";
@@ -73,7 +73,7 @@ export async function PATCH(request: Request) {
         { status: 400 },
       );
     }
-    updatePayload.passcode_hash = hashPasscode(cleanPasscode);
+    updatePayload.passcode_hash = await hashPasscodeAsync(cleanPasscode);
   }
 
   const { error } = await auth.client
